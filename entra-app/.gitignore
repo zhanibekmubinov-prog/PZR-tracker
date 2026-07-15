@@ -1,0 +1,20 @@
+# Зависимости
+node_modules/
+# Сборки
+dist/
+.next/
+out/
+build/
+# Секреты и окружение — НИКОГДА не коммитить
+.env
+.env.local
+.env.*.local
+*.env
+# Prisma
+prisma/*.db
+# Логи
+*.log
+npm-debug.log*
+# Прочее
+.DS_Store
+Thumbs.db

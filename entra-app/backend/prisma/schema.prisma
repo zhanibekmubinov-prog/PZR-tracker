@@ -1,0 +1,44 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMINISTRATOR
+  OPERATOR
+  VIEWER
+}
+
+model User {
+  id          String    @id @default(cuid())
+  oid         String    @unique // Entra ID Object ID (идентификатор пользователя)
+  email       String    @unique
+  name        String
+  jobTitle    String?
+  department  String?
+  photoBase64 String? // data:image/... фото профиля из Graph
+  role        Role      @default(VIEWER)
+  status      String    @default("active") // active | disabled
+  lastLoginAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  logins      LoginLog[]
+}
+
+model LoginLog {
+  id        String   @id @default(cuid())
+  user      User?    @relation(fields: [userId], references: [id])
+  userId    String?
+  email     String
+  success   Boolean
+  reason    String? // причина отказа при неуспешном входе
+  ip        String?
+  userAgent String?
+  browser   String?
+  device    String?
+  createdAt DateTime @default(now())
+}
