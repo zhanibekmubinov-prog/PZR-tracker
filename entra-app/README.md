@@ -16,7 +16,7 @@
 
 - **Node.js 18+** — <https://nodejs.org>
 - **PostgreSQL 14+** — <https://www.postgresql.org/download/windows/>
-  (создайте базу данных `inventorycis`)
+  (создайте базу данных `inventorycis`) — подробно в **DATABASE.md**
 - Регистрация приложения в Entra ID — см. **ENTRA-SETUP.md**
 
 ## Быстрый старт
@@ -29,6 +29,7 @@ copy .env.example .env        # затем впишите значения (Tena
 npm install
 npm run prisma:generate
 npm run prisma:migrate        # создаст таблицы в PostgreSQL
+npm run prisma:seed           # справочники: номенклатура + районы/объекты + пороги
 npm run start:dev             # backend на http://localhost:4000/api
 ```
 
