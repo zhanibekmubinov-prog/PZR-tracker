@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Учёт нефтепромыслового оборудования</title>
+<style>
+  :root{
+    --bg:#eef1f5; --panel:#ffffff; --panel-2:#f7f9fc; --border:#dce3ec;
+    --text:#1c2733; --muted:#64748b; --accent:#0d6efd; --accent-2:#0a4fb8;
+    --oil:#e8850c; --green:#1a9d5a; --red:#d33a3a; --amber:#e0a800; --violet:#8e44ad;
+    --shadow:0 1px 3px rgba(16,24,40,.06),0 6px 20px rgba(16,24,40,.05);
+    --radius:12px;
+  }
+  html[data-theme="dark"]{
+    --bg:#0f141b; --panel:#171e28; --panel-2:#1e2733; --border:#2a3543;
+    --text:#e6edf5; --muted:#93a1b3; --accent:#4c8dff; --accent-2:#3a76e0;
+    --shadow:0 1px 3px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;
+    background:var(--bg);color:var(--text);font-size:14px;line-height:1.45}
+  header.topbar{position:sticky;top:0;z-index:50;background:linear-gradient(90deg,var(--accent-2),var(--accent));
+    color:#fff;padding:12px 20px;display:flex;align-items:center;gap:14px;box-shadow:var(--shadow)}
+  header.topbar .logo{width:38px;height:38px;border-radius:9px;background:rgba(255,255,255,.16);
+    display:flex;align-items:center;justify-content:center;font-size:20px;flex:none}
+  header.topbar h1{font-size:18px;margin:0;font-weight:650;letter-spacing:.2px}
+  header.topbar .sub{font-size:12px;opacity:.85;font-weight:400}
+  header.topbar .spacer{flex:1}
+  .icon-btn{background:rgba(255,255,255,.15);color:#fff;border:none;border-radius:8px;
+    padding:8px 12px;cursor:pointer;font-size:13px;font-weight:500}
+  .icon-btn:hover{background:rgba(255,255,255,.28)}
+  nav.tabs{display:flex;gap:4px;padding:0 16px;background:var(--panel);border-bottom:1px solid var(--border);
+    position:sticky;top:62px;z-index:40;overflow-x:auto}
+  nav.tabs button{background:none;border:none;padding:14px 16px;cursor:pointer;color:var(--muted);
+    font-size:14px;font-weight:600;border-bottom:3px solid transparent;white-space:nowrap}
+  nav.tabs button:hover{color:var(--text)}
+  nav.tabs button.active{color:var(--accent);border-bottom-color:var(--accent)}
+  main{padding:22px;max-width:1400px;margin:0 auto}
+  .view{display:none}
+  .view.active{display:block;animation:fade .2s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+  h2.section{font-size:20px;margin:0 0 4px}
+  .muted{color:var(--muted)}
+  .toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:16px 0}
+  .toolbar .grow{flex:1}
+  label.lbl{display:block;font-size:12.5px;font-weight:600;margin:0 0 6px;color:var(--muted)}
+  input[type=text],input[type=search],input[type=number],input[type=date],select,textarea{
+    background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:9px 11px;
+    color:var(--text);font-size:14px;font-family:inherit}
+  input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:var(--accent)}
+  .btn{background:var(--accent);color:#fff;border:none;border-radius:8px;padding:9px 15px;
+    cursor:pointer;font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:6px}
+  .btn:hover{background:var(--accent-2)}
+  .btn.ghost{background:var(--panel);color:var(--text);border:1px solid var(--border)}
+  .btn.ghost:hover{background:var(--panel-2)}
+  .btn.danger{background:var(--red)} .btn.green{background:var(--green)}
+  .btn.sm{padding:6px 10px;font-size:13px}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  .chk{display:inline-flex;align-items:center;gap:7px;color:var(--muted);font-size:13.5px;cursor:pointer;user-select:none}
+  .chk input{width:16px;height:16px;accent-color:var(--accent)}
+
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin:6px 0 22px}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px;box-shadow:var(--shadow)}
+  .card .label{font-size:12.5px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.4px}
+  .card .value{font-size:30px;font-weight:750;margin-top:6px;line-height:1}
+  .card .foot{font-size:12px;color:var(--muted);margin-top:6px}
+  .card.accent{border-left:4px solid var(--accent)} .card.oil{border-left:4px solid var(--oil)}
+  .card.green{border-left:4px solid var(--green)} .card.amber{border-left:4px solid var(--amber)}
+  .card.red{border-left:4px solid var(--red)} .card.violet{border-left:4px solid var(--violet)}
+
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;margin-bottom:22px}
+  .panel-head{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .panel-head h3{margin:0;font-size:16px}
+  .panel-body{padding:18px}
+  .badge{background:var(--panel-2);border:1px solid var(--border);border-radius:20px;padding:3px 11px;font-size:12px;color:var(--muted);font-weight:600}
+  .table-wrap{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  thead th{background:var(--panel-2);text-align:right;padding:11px 12px;font-weight:650;color:var(--muted);border-bottom:1px solid var(--border);white-space:nowrap}
+  thead th.left{text-align:left}
+  tbody td{padding:6px 8px;border-bottom:1px solid var(--border);text-align:right}
+  tbody td.left{text-align:left;font-weight:600}
+  tbody tr:hover{background:var(--panel-2)}
+  tbody td input.cell{width:70px;text-align:right;background:transparent;border:1px solid transparent;border-radius:6px;padding:6px 8px;color:var(--text);font-size:13.5px;font-family:inherit;-moz-appearance:textfield}
+  tbody td input.cell:hover{border-color:var(--border)}
+  tbody td input.cell:focus{outline:none;border-color:var(--accent);background:var(--panel);box-shadow:0 0 0 2px rgba(13,110,253,.15)}
+  input.cell::-webkit-outer-spin-button,input.cell::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+  td.total{font-weight:750;color:var(--accent)}
+  tfoot td{padding:12px;border-top:2px solid var(--border);font-weight:750;background:var(--panel-2);text-align:right}
+  tfoot td.left{text-align:left}
+  .row-del{background:none;border:none;color:var(--muted);cursor:pointer;font-size:16px;padding:2px 6px;border-radius:6px}
+  .row-del:hover{color:var(--red);background:rgba(211,58,58,.1)}
+  .mv-btn{background:none;border:1px solid var(--border);color:var(--accent);cursor:pointer;font-size:14px;padding:3px 8px;border-radius:6px}
+  .mv-btn:hover{background:var(--panel-2)}
+  .col-tag{font-weight:400;color:var(--muted);font-size:12px;display:block}
+
+  .charts{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  @media(max-width:820px){.charts{grid-template-columns:1fr}}
+  .bar-row{display:grid;grid-template-columns:130px 1fr 64px;align-items:center;gap:12px;margin:9px 0}
+  .bar-label{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bar-track{background:var(--panel-2);border-radius:8px;height:22px;overflow:hidden;border:1px solid var(--border)}
+  .bar-fill{height:100%;border-radius:8px 0 0 8px;min-width:2px;transition:width .3s}
+  .bar-val{font-size:13px;font-weight:700;text-align:right}
+
+  .field-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+  .field-card{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px;cursor:pointer;transition:.15s;position:relative}
+  .field-card:hover{border-color:var(--accent);transform:translateY(-2px)}
+  .field-card h3{margin:0 0 4px;font-size:17px;display:flex;align-items:center;gap:8px}
+  .field-card .ftotal{font-size:26px;font-weight:750;margin:8px 0 2px}
+  .field-card .fmini{font-size:12.5px;color:var(--muted);display:flex;gap:12px;flex-wrap:wrap;margin-top:8px}
+  .field-card .fmini b{color:var(--text)}
+  .field-card .factions{position:absolute;top:12px;right:12px;display:flex;gap:4px}
+  .mini-btn{background:var(--panel-2);border:1px solid var(--border);border-radius:7px;cursor:pointer;font-size:13px;padding:4px 8px;color:var(--muted)}
+  .mini-btn:hover{color:var(--text)}
+  .breadcrumb{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:14px;margin-bottom:6px;flex-wrap:wrap}
+  .breadcrumb a{color:var(--accent);cursor:pointer;text-decoration:none;font-weight:600}
+  .breadcrumb a:hover{text-decoration:underline}
+
+  /* movement */
+  .move-grid{display:grid;grid-template-columns:1fr auto 1fr;gap:16px;align-items:stretch}
+  @media(max-width:820px){.move-grid{grid-template-columns:1fr}}
+  .loc-box{background:var(--panel-2);border:1px solid var(--border);border-radius:var(--radius);padding:16px}
+  .loc-box h4{margin:0 0 12px;font-size:14px}
+  .loc-box .fld{margin-bottom:12px}
+  .move-arrow{display:flex;align-items:center;justify-content:center;font-size:30px;color:var(--accent)}
+  @media(max-width:820px){.move-arrow{transform:rotate(90deg)}}
+  .avail{font-size:13px;font-weight:700;color:var(--green)}
+  .avail.zero{color:var(--red)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr 140px;gap:14px}
+  @media(max-width:700px){.grid2{grid-template-columns:1fr}}
+  .full{width:100%}
+
+  .tag{display:inline-block;padding:2px 9px;border-radius:6px;font-size:11.5px;font-weight:700}
+  .tag.move{background:rgba(13,110,253,.13);color:var(--accent)}
+  .tag.adjust{background:rgba(224,168,0,.16);color:var(--amber)}
+
+  .modal-bg{position:fixed;inset:0;background:rgba(15,20,27,.5);display:none;align-items:center;justify-content:center;z-index:100;padding:20px}
+  .modal-bg.open{display:flex}
+  .modal{background:var(--panel);border-radius:var(--radius);box-shadow:var(--shadow);width:100%;max-width:440px;overflow:hidden}
+  .modal h3{margin:0;padding:16px 20px;border-bottom:1px solid var(--border);font-size:16px}
+  .modal .body{padding:20px}
+  .modal .body .field{margin-bottom:16px}
+  .modal .body select,.modal .body input{width:100%}
+  .modal .foot{padding:14px 20px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:10px}
+  .hint{font-size:12.5px;color:var(--muted);margin-top:6px}
+  .settings-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}
+  .settings-grid .field label{display:block;font-weight:600;margin-bottom:6px}
+  .settings-grid textarea{width:100%;min-height:80px;resize:vertical}
+  .empty{padding:40px 20px;text-align:center;color:var(--muted)}
+  .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(20px);opacity:0;background:#1c2733;color:#fff;padding:11px 20px;border-radius:10px;font-size:14px;z-index:200;transition:.25s;box-shadow:var(--shadow);pointer-events:none;max-width:90vw;text-align:center}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .toast.err{background:var(--red)}
+  .cat-head{display:flex;align-items:center;gap:10px;margin:22px 0 10px;font-size:17px;font-weight:700}
+
+  #printArea{display:none}
+  @media print{
+    body>header,body>nav,body>main,body>.modal-bg,body>.toast{display:none !important}
+    #printArea{display:block !important;padding:0}
+    #printArea table{width:100%;border-collapse:collapse;font-size:11px;margin-bottom:14px}
+    #printArea th,#printArea td{border:1px solid #999;padding:4px 6px;text-align:right}
+    #printArea th:first-child,#printArea td:first-child{text-align:left}
+    #printArea h1{font-size:16px} #printArea h2{font-size:13px;margin:10px 0 4px}
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="logo">🛢️</div>
+  <div>
+    <h1>Учёт нефтепромыслового оборудования</h1>
+    <div class="sub">НКТ · Пакеры · АГРП — учёт, перемещение, журнал, отчёты</div>
+  </div>
+  <div class="spacer"></div>
+  <button class="icon-btn" id="alertBell" title="Активные предупреждения" style="display:none;background:rgba(211,58,58,.85)">🔔 0</button>
+  <button class="icon-btn" id="userBtn" title="Сменить пользователя">👤 <span id="userName">—</span> <span id="userRole" style="opacity:.8;font-size:11px"></span></button>
+  <button class="icon-btn" id="themeBtn" title="Сменить тему">🌙</button>
+</header>
+
+<nav class="tabs" id="tabs">
+  <button data-view="dash" class="active">📊 Дашборд</button>
+  <button data-view="fields">🗺️ Месторождения</button>
+  <button data-view="move">🔄 Перемещение</button>
+  <button data-view="journal">📒 Журнал</button>
+  <button data-view="reports">📈 Отчёты</button>
+  <button data-view="summary">📋 Сводка</button>
+  <button data-view="users" id="tabUsers">👥 Пользователи</button>
+  <button data-view="settings">⚙️ Настройки</button>
+</nav>
+
+<main>
+  <section class="view active" id="view-dash">
+    <h2 class="section">Главная — общая сводка</h2>
+    <div class="muted">Итоги по всем месторождениям пересчитываются автоматически при любом изменении.</div>
+    <div id="dashAlerts"></div>
+    <div class="cards" id="dashCards"></div>
+    <div class="charts">
+      <div class="panel"><div class="panel-head"><h3>📍 Распределение по месторождениям</h3></div><div class="panel-body" id="chartFields"></div></div>
+      <div class="panel"><div class="panel-head"><h3>🧰 Распределение по категориям</h3></div><div class="panel-body" id="chartCats"></div></div>
+    </div>
+    <div class="charts">
+      <div class="panel"><div class="panel-head"><h3>🚩 Распределение по местонахождению</h3></div><div class="panel-body" id="chartLoc"></div></div>
+      <div class="panel"><div class="panel-head"><h3>⚠️ Требует внимания</h3><span class="badge" id="attnBadge">0</span></div>
+        <div class="table-wrap"><table><thead><tr><th class="left">Позиция</th><th class="left">Месторождение</th><th>Ремонт</th><th>Брак</th></tr></thead><tbody id="attnBody"></tbody></table></div></div>
+    </div>
+    <div class="panel"><div class="panel-head"><h3>Сводная таблица по месторождениям</h3></div>
+      <div class="table-wrap"><table><thead><tr><th class="left">Месторождение</th><th>НКТ</th><th>Пакеры</th><th>АГРП</th><th>Всего</th></tr></thead><tbody id="fieldSummaryBody"></tbody></table></div></div>
+  </section>
+
+  <section class="view" id="view-fields">
+    <h2 class="section">Месторождения</h2>
+    <div class="muted">Создавайте любое количество месторождений. Нажмите на карточку, чтобы открыть инвентарь.</div>
+    <div class="toolbar" id="fieldAddBar">
+      <input type="text" id="newFieldName" placeholder="Название месторождения (напр. Тенгиз)" style="min-width:260px">
+      <button class="btn" id="addFieldBtn">➕ Добавить месторождение</button>
+    </div>
+    <div id="fieldsGrid" class="field-grid"></div>
+    <div class="empty" id="fieldsEmpty" style="display:none">Месторождений пока нет. Добавьте первое выше.</div>
+  </section>
+
+  <section class="view" id="view-field"></section>
+
+  <section class="view" id="view-move">
+    <h2 class="section">🔄 Перемещение оборудования</h2>
+    <div class="muted">Перенос количества между локациями. Источник уменьшается, приёмник увеличивается. Операция записывается в журнал.</div>
+    <div class="panel" style="margin-top:16px"><div class="panel-body" id="moveForm"></div></div>
+    <div class="panel"><div class="panel-head"><h3>Последние операции</h3></div>
+      <div class="table-wrap"><table><thead><tr><th class="left">Дата</th><th class="left">Позиция</th><th class="left">Откуда → Куда</th><th>Кол-во</th></tr></thead><tbody id="moveRecent"></tbody></table></div></div>
+  </section>
+
+  <section class="view" id="view-journal">
+    <h2 class="section">📒 Журнал операций</h2>
+    <div class="muted">Полная история. Записи нельзя удалять или изменять.</div>
+    <div class="toolbar">
+      <input type="search" id="jSearch" placeholder="Поиск (позиция, комментарий)…" style="min-width:220px">
+      <select id="jCat"><option value="">Все категории</option></select>
+      <select id="jField"><option value="">Все месторождения</option></select>
+      <label class="chk"><input type="checkbox" id="jShowAdjust" checked> Показывать корректировки</label>
+      <div class="grow"></div>
+      <button class="btn ghost sm" id="jCsvBtn">📄 Экспорт журнала (CSV)</button>
+    </div>
+    <div class="panel"><div class="table-wrap"><table>
+      <thead><tr><th class="left">Дата и время</th><th class="left">Пользователь</th><th class="left">Тип</th><th class="left">Категория</th><th class="left">Позиция</th><th class="left">Откуда</th><th class="left">Куда</th><th>Кол-во</th><th class="left">Комментарий</th></tr></thead>
+      <tbody id="journalBody"></tbody>
+    </table></div><div class="empty" id="journalEmpty" style="display:none">Операций пока нет.</div></div>
+  </section>
+
+  <section class="view" id="view-reports">
+    <h2 class="section">📈 Отчёты</h2>
+    <div class="muted">Сформируйте отчёт и выгрузите в Excel или PDF.</div>
+    <div class="panel" style="margin-top:16px"><div class="panel-body">
+      <div class="grid2">
+        <div><label class="lbl">Тип отчёта</label>
+          <select id="rType" class="full">
+            <option value="field">По месторождению</option>
+            <option value="nkt">По НКТ</option>
+            <option value="packers">По пакерам</option>
+            <option value="agrp">По АГРП</option>
+            <option value="repair">По ремонту</option>
+            <option value="defect">По браку</option>
+          </select></div>
+        <div id="rFieldWrap"><label class="lbl">Месторождение</label><select id="rField" class="full"></select></div>
+        <div><label class="lbl">На дату (необязательно)</label><input type="date" id="rDate" class="full"></div>
+      </div>
+      <div class="toolbar">
+        <button class="btn" id="rBuildBtn">📊 Сформировать</button>
+        <button class="btn green" id="rExcelBtn">⬇️ Excel</button>
+        <button class="btn ghost" id="rPdfBtn">🖨️ PDF / печать</button>
+      </div>
+      <div class="hint">Пустая дата — состояние на текущий момент. С датой — состояние на конец выбранного дня (восстанавливается из журнала).</div>
+    </div></div>
+    <div id="reportOutput"></div>
+  </section>
+
+  <section class="view" id="view-summary">
+    <h2 class="section">Сводная таблица</h2>
+    <div class="muted">Остатки по всей номенклатуре с разбивкой по размерам и типам.</div>
+    <div class="toolbar">
+      <label class="lbl" style="margin:0">Разбивка:</label>
+      <select id="sumMode">
+        <option value="byField">По месторождениям</option>
+        <option value="byLoc">По местонахождению</option>
+      </select>
+      <label class="chk"><input type="checkbox" id="sumHideZero" checked> Скрыть нулевые позиции</label>
+    </div>
+    <div id="summaryContent"></div>
+  </section>
+
+  <section class="view" id="view-users">
+    <h2 class="section">👥 Пользователи и роли</h2>
+    <div class="muted">Управление доступом. Разграничение прав действует в интерфейсе приложения.</div>
+    <div class="panel" style="margin-top:8px;border-left:4px solid var(--amber)"><div class="panel-body" style="font-size:13px;color:var(--muted)">
+      ⚠️ Данные хранятся локально в браузере, без сервера. Роли и PIN — это разграничение прав в интерфейсе, а не криптографическая защита: человек с доступом к компьютеру технически может её обойти. Для настоящей защиты нужен серверный вариант с аутентификацией.
+    </div></div>
+    <div class="panel"><div class="panel-head"><h3>Список пользователей</h3><div class="grow"></div><button class="btn sm" id="addUserBtn">➕ Добавить пользователя</button></div>
+      <div class="table-wrap"><table><thead><tr><th class="left">Имя</th><th class="left">Роль</th><th class="left">PIN</th><th class="left">Права</th><th></th></tr></thead><tbody id="usersBody"></tbody></table></div>
+    </div>
+    <div class="panel"><div class="panel-head"><h3>Что может каждая роль</h3></div><div class="panel-body">
+      <table><thead><tr><th class="left">Действие</th><th>Администратор</th><th>Оператор</th><th>Просмотр</th></tr></thead><tbody>
+        <tr><td class="left">Просмотр данных и отчётов</td><td>✅</td><td>✅</td><td>✅</td></tr>
+        <tr><td class="left">Изменять остатки</td><td>✅</td><td>✅</td><td>—</td></tr>
+        <tr><td class="left">Создавать перемещения</td><td>✅</td><td>✅</td><td>—</td></tr>
+        <tr><td class="left">Месторождения, номенклатура, настройки</td><td>✅</td><td>—</td><td>—</td></tr>
+        <tr><td class="left">Управление пользователями</td><td>✅</td><td>—</td><td>—</td></tr>
+      </tbody></table>
+    </div></div>
+  </section>
+
+  <section class="view" id="view-settings">
+    <h2 class="section">Настройки и справочники</h2>
+    <div class="panel" id="panelThresholds" style="margin-top:16px"><div class="panel-head"><h3>🔔 Пороги уведомлений</h3></div><div class="panel-body">
+      <div class="muted" style="margin-bottom:12px">Если значение превысит порог, на дашборде и в шапке появится предупреждение.</div>
+      <div class="grid2" style="grid-template-columns:repeat(3,1fr)">
+        <div><label class="lbl">Брак НКТ — лимит</label><input type="number" id="thDefectNkt" class="full" min="0" step="1"></div>
+        <div><label class="lbl">Пакеры на ремонте — лимит</label><input type="number" id="thRepairPackers" class="full" min="0" step="1"></div>
+        <div><label class="lbl">АГРП на ремонте — лимит</label><input type="number" id="thRepairAgrp" class="full" min="0" step="1"></div>
+      </div>
+      <div class="toolbar"><button class="btn" id="saveThBtn">💾 Сохранить пороги</button></div>
+    </div></div>
+    <div class="panel" id="panelRef"><div class="panel-head"><h3>Справочники номенклатуры</h3></div><div class="panel-body">
+      <div class="settings-grid">
+        <div class="field"><label>НКТ — размеры (мм)</label><textarea id="ref-nktSizes"></textarea></div>
+        <div class="field"><label>НКТ — типы резьбы</label><textarea id="ref-nktThreads"></textarea></div>
+        <div class="field"><label>Пакеры — размеры (мм)</label><textarea id="ref-packerSizes"></textarea></div>
+        <div class="field"><label>Пакеры — типы</label><textarea id="ref-packerTypes"></textarea></div>
+        <div class="field"><label>АГРП — типы</label><textarea id="ref-agrpTypes"></textarea></div>
+      </div>
+      <div class="toolbar"><button class="btn" id="saveRefBtn">💾 Сохранить справочники</button><button class="btn ghost" id="seedBtn">➕ Создать все комбинации позиций</button></div>
+    </div></div>
+    <div class="panel" id="panelPos"><div class="panel-head"><h3>Позиции номенклатуры</h3></div><div class="panel-body" id="posManage"></div></div>
+    <div class="panel" id="panelData"><div class="panel-head"><h3>Данные: резервные копии и перенос</h3></div><div class="panel-body">
+      <div class="toolbar">
+        <button class="btn" id="exportBtn">⬇️ Экспорт (JSON)</button>
+        <button class="btn ghost" id="importBtn">⬆️ Импорт (JSON)</button>
+        <button class="btn ghost" id="csvBtn">📄 Экспорт остатков (CSV)</button>
+        <input type="file" id="importFile" accept="application/json" style="display:none">
+      </div>
+      <div class="hint">Данные хранятся локально в этом браузере. Делайте экспорт для резервной копии и переноса.</div>
+      <div class="toolbar" style="margin-top:20px"><button class="btn danger" id="resetBtn">🗑️ Очистить все данные</button></div>
+    </div></div>
+  </section>
+</main>
+
+<div class="modal-bg" id="modalBg"><div class="modal">
+  <h3 id="modalTitle">Добавить позицию</h3>
+  <div class="body" id="modalBody"></div>
+  <div class="foot"><button class="btn ghost" id="modalCancel">Отмена</button><button class="btn" id="modalOk">Добавить</button></div>
+</div></div>
+<div class="modal-bg" id="loginBg"><div class="modal">
+  <h3>👤 Вход / смена пользователя</h3>
+  <div class="body">
+    <div class="field"><label class="lbl">Пользователь</label><select id="loginUser" class="full"></select></div>
+    <div class="field" id="loginPinWrap"><label class="lbl">PIN</label><input type="password" id="loginPin" class="full" placeholder="Введите PIN"></div>
+    <div class="hint" id="loginMsg"></div>
+  </div>
+  <div class="foot"><button class="btn ghost" id="loginCancel">Отмена</button><button class="btn" id="loginOk">Войти</button></div>
+</div></div>
+<div class="modal-bg" id="userBg"><div class="modal">
+  <h3 id="userModalTitle">Пользователь</h3>
+  <div class="body">
+    <div class="field"><label class="lbl">Имя</label><input type="text" id="uName" class="full"></div>
+    <div class="field"><label class="lbl">Роль</label><select id="uRole" class="full"><option value="admin">Администратор</option><option value="operator">Оператор</option><option value="viewer">Просмотр</option></select></div>
+    <div class="field"><label class="lbl">PIN (необязательно)</label><input type="text" id="uPin" class="full" placeholder="оставьте пустым, если не нужен"></div>
+    <div class="hint" id="uMsg"></div>
+  </div>
+  <div class="foot"><button class="btn ghost" id="uCancel">Отмена</button><button class="btn" id="uOk">Сохранить</button></div>
+</div></div>
+<div class="toast" id="toast"></div>
+<div id="printArea"></div>
+
+<script>
+"use strict";
+const LS_KEY="oilfield_equipment_v2", OLD_KEY="oilfield_equipment_v1";
+const LOC=[{key:"base",label:"База"},{key:"field",label:"На месторождении"},{key:"wellhead",label:"Устье"},{key:"inwell",label:"В скважине"}];
+const CATS={
+  nkt:{title:"НКТ",icon:"🧷",special:{key:"special",label:"Брак",tone:"red"},
+    attrs:[{key:"size",label:"Размер (мм)",ref:"nktSizes"},{key:"thread",label:"Тип резьбы",ref:"nktThreads"}],titleFn:p=>`${p.size} мм ${p.thread}`},
+  packers:{title:"Пакеры",icon:"⚙️",special:{key:"special",label:"Требует ремонта",tone:"amber"},
+    attrs:[{key:"type",label:"Тип",ref:"packerTypes"},{key:"size",label:"Размер (мм)",ref:"packerSizes"}],titleFn:p=>`${p.type} ${p.size}`},
+  agrp:{title:"АГРП",icon:"🔧",special:{key:"special",label:"Требует ремонта",tone:"amber"},
+    attrs:[{key:"type",label:"Тип",ref:"agrpTypes"}],titleFn:p=>`АГРП ${p.type}`},
+};
+const CAT_KEYS=Object.keys(CATS);
+const countKeys=["base","field","wellhead","inwell","special"];
+const PALETTE=["#0d6efd","#e8850c","#1a9d5a","#8e44ad","#0aa2c0","#e0a800","#d33a3a","#5c6ac4","#e83e8c","#20c997","#fd7e14","#6f42c1"];
+const DEFAULT_REF={nktSizes:["89","73","60"],nktThreads:["TMK","VAM","EUE","NUE"],
+  packerSizes:["92","112","114","116","118","122","136","142","145","152"],packerTypes:["ПРО-ЯМО","ПРО-ШМ"],agrpTypes:["65×70","80×105"]};
+const EXAMPLE_FIELDS=["Тенгиз","Королевское","Прорва","Каламкас"];
+
+const PERMS={admin:{edit:1,move:1,manageFields:1,manageNomenclature:1,users:1,settings:1,data:1},operator:{edit:1,move:1},viewer:{}};
+const ROLE_LABEL={admin:"Администратор",operator:"Оператор",viewer:"Просмотр"};
+const DEFAULT_THRESHOLDS={defectNkt:50,repairPackers:20,repairAgrp:10};
+
+let state=load(), currentFieldId=null, movePrefill=null;
+
+function currentUser(){return state.users.find(u=>u.id===state.currentUserId)||state.users[0];}
+function currentRole(){const u=currentUser();return u?u.role:"viewer";}
+function can(p){return !!(PERMS[currentRole()]||{})[p];}
+
+function uid(){return "id"+Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
+function zeros(){return {base:0,field:0,wellhead:0,inwell:0,special:0};}
+function clone(o){return JSON.parse(JSON.stringify(o));}
+function nowLocal(){const d=new Date(),p=n=>String(n).padStart(2,"0");
+  return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+"T"+p(d.getHours())+":"+p(d.getMinutes())+":"+p(d.getSeconds());}
+function ruDate(s){if(!s)return "";const[y,m,d]=s.slice(0,10).split("-");return `${d}.${m}.${y}`;}
+function ruDateTime(s){if(!s)return "";return ruDate(s)+" "+s.slice(11,16);}
+
+function freshState(){const s={ref:clone(DEFAULT_REF),positions:{nkt:[],packers:[],agrp:[]},fields:[],inv:{},log:[],theme:"light",users:[],currentUserId:null,thresholds:clone(DEFAULT_THRESHOLDS)};seedPositions(s);seedFields(s);seedUsers(s);return s;}
+function seedUsers(s){if(!s.users||!s.users.length){const id=uid();s.users=[{id,name:(s.user||"Администратор"),role:"admin",pin:""}];s.currentUserId=id;}}
+function load(){
+  try{const raw=localStorage.getItem(LS_KEY);if(raw)return normalize(JSON.parse(raw));
+    const old=localStorage.getItem(OLD_KEY);if(old)return migrateV1(JSON.parse(old));}catch(e){console.warn(e);}
+  return freshState();
+}
+function normalize(s){
+  s.ref=Object.assign(clone(DEFAULT_REF),s.ref||{});
+  s.positions=s.positions||{nkt:[],packers:[],agrp:[]};
+  for(const c of CAT_KEYS)if(!Array.isArray(s.positions[c]))s.positions[c]=[];
+  s.fields=Array.isArray(s.fields)?s.fields:[];
+  s.inv=s.inv||{}; s.log=Array.isArray(s.log)?s.log:[];
+  s.theme=s.theme||"light";
+  s.users=Array.isArray(s.users)?s.users:[];
+  s.thresholds=Object.assign(clone(DEFAULT_THRESHOLDS),s.thresholds||{});
+  if(!s.users.length)seedUsers(s);
+  if(!s.currentUserId||!s.users.some(u=>u.id===s.currentUserId))s.currentUserId=s.users[0].id;
+  return s;
+}
+function migrateV1(old){
+  const s=freshState(); s.theme=old.theme||"light";
+  if(old.ref)s.ref=Object.assign(clone(DEFAULT_REF),old.ref);
+  s.positions={nkt:[],packers:[],agrp:[]}; const spill={}; let has=false;
+  for(const cat of CAT_KEYS){for(const p of (old.data&&old.data[cat])||[]){
+    const id=p.id||uid(); const pos={id}; for(const a of CATS[cat].attrs)pos[a.key]=p[a.key]; s.positions[cat].push(pos);
+    const c={base:+p.base||0,field:+p.field||0,wellhead:+p.wellhead||0,inwell:+p.inwell||0,special:+(p.special!=null?p.special:(p.defective!=null?p.defective:p.repair))||0};
+    if(c.base||c.field||c.wellhead||c.inwell||c.special){spill[id]=c;has=true;}
+  }}
+  if(!s.positions.nkt.length&&!s.positions.packers.length&&!s.positions.agrp.length)seedPositions(s);
+  if(has){const f={id:uid(),name:"Не распределено"};s.fields.push(f);s.inv[f.id]=spill;}
+  return s;
+}
+function save(){try{localStorage.setItem(LS_KEY,JSON.stringify(state));}catch(e){toast("Ошибка сохранения: "+e.message,true);}try{refreshAlertBadge();}catch(e){}}
+
+function comboKey(cat,p){return CATS[cat].attrs.map(a=>p[a.key]).join("|");}
+function seedPositions(s){
+  const add=(cat,combos)=>{const seen=new Set(s.positions[cat].map(p=>CATS[cat].attrs.map(a=>p[a.key]).join("|")));
+    for(const combo of combos){const k=CATS[cat].attrs.map(a=>combo[a.key]).join("|");if(!seen.has(k)){s.positions[cat].push(Object.assign({id:uid()},combo));seen.add(k);}}};
+  const r=s.ref, nkt=[],pk=[];
+  for(const size of r.nktSizes)for(const thread of r.nktThreads)nkt.push({size,thread});
+  for(const type of r.packerTypes)for(const size of r.packerSizes)pk.push({type,size});
+  add("nkt",nkt);add("packers",pk);add("agrp",r.agrpTypes.map(type=>({type})));
+}
+function seedFields(s){if(!s.fields.length)EXAMPLE_FIELDS.forEach(n=>s.fields.push({id:uid(),name:n}));}
+
+// inventory access (inv defaults to live state.inv)
+function counts(fid,pid,inv){inv=inv||state.inv;const f=inv[fid];const c=f&&f[pid];return c||zeros();}
+function setCount(fid,pid,key,v){if(!state.inv[fid])state.inv[fid]={};if(!state.inv[fid][pid])state.inv[fid][pid]=zeros();state.inv[fid][pid][key]=v;}
+function addToInv(inv,fid,pid,key,delta){if(!inv[fid])inv[fid]={};if(!inv[fid][pid])inv[fid][pid]=zeros();inv[fid][pid][key]=(+inv[fid][pid][key]||0)+delta;}
+function sumC(c){return countKeys.reduce((s,k)=>s+(+c[k]||0),0);}
+function posSorted(cat){return [...state.positions[cat]].sort((a,b)=>CATS[cat].titleFn(a).localeCompare(CATS[cat].titleFn(b),"ru",{numeric:true}));}
+function posById(cat,pid){return state.positions[cat].find(p=>p.id===pid);}
+function posTitle(cat,pid){const p=posById(cat,pid);return p?CATS[cat].titleFn(p):"—";}
+function fieldName(fid){const f=state.fields.find(x=>x.id===fid);return f?f.name:"—";}
+function bucketLabel(cat,key){if(key==="special")return CATS[cat].special.label;const l=LOC.find(x=>x.key===key);return l?l.label:key;}
+
+function fieldCatTotals(fid,cat,inv){const t=zeros();t.total=0;for(const p of state.positions[cat]){const c=counts(fid,p.id,inv);for(const k of countKeys)t[k]+=(+c[k]||0);}t.total=t.base+t.field+t.wellhead+t.inwell+t.special;return t;}
+function fieldTotal(fid,inv){return CAT_KEYS.reduce((s,c)=>s+fieldCatTotals(fid,c,inv).total,0);}
+function fieldCatSum(fid,cat,inv){return fieldCatTotals(fid,cat,inv).total;}
+function globalCatTotals(cat,inv){const t=zeros();t.total=0;for(const f of state.fields){const ft=fieldCatTotals(f.id,cat,inv);for(const k of countKeys)t[k]+=ft[k];}t.total=t.base+t.field+t.wellhead+t.inwell+t.special;return t;}
+function globalPosTotals(cat,pid,inv){const t=zeros();for(const f of state.fields){const c=counts(f.id,pid,inv);for(const k of countKeys)t[k]+=(+c[k]||0);}return t;}
+function fmt(n){return (+n||0).toLocaleString("ru-RU");}
+
+// reconstruct inventory as of end of the given day (YYYY-MM-DD)
+function inventoryAsOf(dateStr){
+  const cutoff=dateStr+"T23:59:59"; const inv=clone(state.inv);
+  for(const e of state.log){ if(e.date>cutoff){
+    if(e.type==="move"){addToInv(inv,e.fromField,e.pid,e.fromBucket,e.qty);addToInv(inv,e.toField,e.pid,e.toBucket,-e.qty);}
+    else if(e.type==="adjust"){addToInv(inv,e.field,e.pid,e.bucket,-(e.newVal-e.oldVal));}
+  }}
+  return inv;
+}
+function logEntry(o){o.id=uid();o.date=nowLocal();const u=currentUser();o.user=u?u.name:"—";state.log.push(o);}
+
+/* ---------- ALERTS / thresholds ---------- */
+function getAlerts(){
+  const th=state.thresholds||DEFAULT_THRESHOLDS;const a=[];
+  const nkt=globalCatTotals("nkt").special, pk=globalCatTotals("packers").special, ag=globalCatTotals("agrp").special;
+  if(nkt>th.defectNkt)a.push({level:"red",text:`Бракованных труб (НКТ): ${fmt(nkt)} — превышен лимит ${fmt(th.defectNkt)}`});
+  if(pk>th.repairPackers)a.push({level:"amber",text:`Пакеров на ремонте: ${fmt(pk)} — превышен лимит ${fmt(th.repairPackers)}`});
+  if(ag>th.repairAgrp)a.push({level:"amber",text:`АГРП на ремонте: ${fmt(ag)} — превышен лимит ${fmt(th.repairAgrp)}`});
+  return a;
+}
+function refreshAlertBadge(){const n=getAlerts().length;const b=document.getElementById("alertBell");if(b){b.style.display=n?"inline-flex":"none";b.textContent="🔔 "+n;}}
+function checkThresholdToast(cat){
+  const th=state.thresholds||DEFAULT_THRESHOLDS;const sp=globalCatTotals(cat).special;
+  const lim=cat==="nkt"?th.defectNkt:(cat==="packers"?th.repairPackers:th.repairAgrp);
+  const what=cat==="nkt"?"Бракованных труб":(cat==="packers"?"Пакеров на ремонте":"АГРП на ремонте");
+  if(sp>lim)toast(`⚠️ ${what}: ${fmt(sp)} — превышен лимит ${fmt(lim)}`,true);
+}
+
+/* ---------- DASHBOARD ---------- */
+function renderDashboard(){
+  const g={};CAT_KEYS.forEach(c=>g[c]=globalCatTotals(c));
+  const totalAll=CAT_KEYS.reduce((s,c)=>s+g[c].total,0);
+  const alerts=getAlerts();
+  document.getElementById("dashAlerts").innerHTML=alerts.length?`<div class="panel" style="border-left:4px solid var(--red);margin-bottom:16px"><div class="panel-head"><h3 style="color:var(--red)">🔔 Предупреждения (${alerts.length})</h3></div><div class="panel-body" style="display:flex;flex-direction:column;gap:8px">${alerts.map(a=>`<div style="font-weight:600;color:var(--${a.level})">⚠️ ${a.text}</div>`).join("")}</div></div>`:"";
+  refreshAlertBadge();
+  document.getElementById("dashCards").innerHTML=`
+    <div class="card accent"><div class="label">Всего оборудования</div><div class="value">${fmt(totalAll)}</div><div class="foot">${state.fields.length} месторождений</div></div>
+    <div class="card oil"><div class="label">Всего НКТ</div><div class="value">${fmt(g.nkt.total)}</div><div class="foot">труб (все позиции)</div></div>
+    <div class="card violet"><div class="label">Всего пакеров</div><div class="value">${fmt(g.packers.total)}</div><div class="foot">все типоразмеры</div></div>
+    <div class="card green"><div class="label">Всего АГРП</div><div class="value">${fmt(g.agrp.total)}</div><div class="foot">все типы</div></div>
+    <div class="card red"><div class="label">Бракованных труб</div><div class="value">${fmt(g.nkt.special)}</div><div class="foot">НКТ в браке</div></div>
+    <div class="card amber"><div class="label">Пакеров на ремонте</div><div class="value">${fmt(g.packers.special)}</div><div class="foot">требует ремонта</div></div>
+    <div class="card amber"><div class="label">АГРП на ремонте</div><div class="value">${fmt(g.agrp.special)}</div><div class="foot">требует ремонта</div></div>`;
+  const byField=state.fields.map((f,i)=>({label:f.name,value:fieldTotal(f.id),color:PALETTE[i%PALETTE.length]})).sort((a,b)=>b.value-a.value);
+  document.getElementById("chartFields").innerHTML=barChart(byField);
+  document.getElementById("chartCats").innerHTML=barChart(CAT_KEYS.map((c,i)=>({label:CATS[c].title,value:g[c].total,color:PALETTE[i%PALETTE.length]})));
+  const loc=LOC.map((l,i)=>({label:l.label,value:CAT_KEYS.reduce((s,c)=>s+g[c][l.key],0),color:PALETTE[i%PALETTE.length]}));
+  loc.push({label:"Ремонт / Брак",value:CAT_KEYS.reduce((s,c)=>s+g[c].special,0),color:"var(--red)"});
+  document.getElementById("chartLoc").innerHTML=barChart(loc);
+  const attn=[];
+  for(const f of state.fields)for(const cat of CAT_KEYS)for(const p of state.positions[cat]){const sp=+counts(f.id,p.id).special||0;
+    if(sp>0)attn.push({name:CATS[cat].titleFn(p),field:f.name,repair:cat!=="nkt"?sp:0,defective:cat==="nkt"?sp:0});}
+  attn.sort((a,b)=>(b.repair+b.defective)-(a.repair+a.defective));
+  document.getElementById("attnBadge").textContent=attn.length;
+  document.getElementById("attnBody").innerHTML=attn.length?attn.slice(0,50).map(a=>`<tr><td class="left">${a.name}</td><td class="left muted">${a.field}</td><td style="color:var(--amber);font-weight:650">${a.repair?fmt(a.repair):"—"}</td><td style="color:var(--red);font-weight:650">${a.defective?fmt(a.defective):"—"}</td></tr>`).join(""):`<tr><td colspan="4" class="empty">Нет оборудования в ремонте или браке 👍</td></tr>`;
+  document.getElementById("fieldSummaryBody").innerHTML=state.fields.length?state.fields.map(f=>`<tr style="cursor:pointer" onclick="openField('${f.id}')"><td class="left">${f.name}</td><td>${fmt(fieldCatSum(f.id,"nkt"))}</td><td>${fmt(fieldCatSum(f.id,"packers"))}</td><td>${fmt(fieldCatSum(f.id,"agrp"))}</td><td class="total">${fmt(fieldTotal(f.id))}</td></tr>`).join("")+`<tr style="border-top:2px solid var(--border)"><td class="left" style="font-weight:750">ИТОГО</td><td style="font-weight:750">${fmt(g.nkt.total)}</td><td style="font-weight:750">${fmt(g.packers.total)}</td><td style="font-weight:750">${fmt(g.agrp.total)}</td><td class="total">${fmt(totalAll)}</td></tr>`:`<tr><td colspan="5" class="empty">Добавьте месторождения</td></tr>`;
+}
+function barChart(items){
+  if(!items.length||items.every(i=>!i.value))return `<div class="empty">Нет данных для отображения</div>`;
+  const max=Math.max(1,...items.map(i=>+i.value||0));
+  return items.map(i=>`<div class="bar-row"><div class="bar-label" title="${i.label}">${i.label}</div><div class="bar-track"><div class="bar-fill" style="width:${(+i.value||0)/max*100}%;background:${i.color||'var(--accent)'}"></div></div><div class="bar-val">${fmt(i.value)}</div></div>`).join("");
+}
+
+/* ---------- FIELDS ---------- */
+let fldShowAll=false, fldRevealed={};
+function attrHeadCells(cat){return CATS[cat].attrs.map(a=>`<th class="left">${a.label}</th>`).join("");}
+function attrValCells(cat,p){return CATS[cat].attrs.map(a=>`<td class="left">${p[a.key]}${a.key==="size"?" мм":""}</td>`).join("");}
+function catColspan(cat){return CATS[cat].attrs.length+LOC.length+2;}
+function isRevealed(fid,cat,pid){return !!(fldRevealed[cat]&&fldRevealed[cat].has(pid));}
+function renderFieldsList(){
+  document.getElementById("fieldsEmpty").style.display=state.fields.length?"none":"block";
+  document.getElementById("fieldsGrid").innerHTML=state.fields.map((f,i)=>`
+    <div class="field-card" onclick="openField('${f.id}')">
+      <div class="factions">${can("manageFields")?`<button class="mini-btn" title="Переименовать" onclick="event.stopPropagation();renameField('${f.id}')">✏️</button><button class="mini-btn" title="Удалить" onclick="event.stopPropagation();deleteField('${f.id}')">🗑️</button>`:""}</div>
+      <h3><span style="color:${PALETTE[i%PALETTE.length]}">●</span> ${f.name}</h3>
+      <div class="ftotal">${fmt(fieldTotal(f.id))}</div><div class="muted" style="font-size:12.5px">единиц оборудования</div>
+      <div class="fmini"><span>НКТ: <b>${fmt(fieldCatSum(f.id,"nkt"))}</b></span><span>Пакеры: <b>${fmt(fieldCatSum(f.id,"packers"))}</b></span><span>АГРП: <b>${fmt(fieldCatSum(f.id,"agrp"))}</b></span></div>
+    </div>`).join("");
+}
+function addField(name){name=(name||"").trim();if(!name){toast("Введите название");return;}
+  if(state.fields.some(f=>f.name.toLowerCase()===name.toLowerCase())){toast("Такое месторождение уже есть");return;}
+  state.fields.push({id:uid(),name});save();renderFieldsList();document.getElementById("newFieldName").value="";toast("Добавлено: "+name);}
+function renameField(id){const f=state.fields.find(x=>x.id===id);if(!f)return;const n=prompt("Новое название:",f.name);if(n==null)return;const nn=n.trim();if(!nn)return;f.name=nn;save();renderFieldsList();if(currentFieldId===id)renderFieldDetail(id);toast("Переименовано");}
+function deleteField(id){const f=state.fields.find(x=>x.id===id);if(!f)return;if(!confirm(`Удалить месторождение «${f.name}» со всем инвентарём? (журнал операций сохранится)`))return;state.fields=state.fields.filter(x=>x.id!==id);delete state.inv[id];save();renderFieldsList();if(currentFieldId===id){currentFieldId=null;showView("fields");}toast("Удалено");}
+
+function openField(id){currentFieldId=id;fldShowAll=false;fldRevealed={nkt:new Set(),packers:new Set(),agrp:new Set()};renderFieldDetail(id);showView("field","fields");window.scrollTo(0,0);}
+function renderFieldDetail(id){
+  const f=state.fields.find(x=>x.id===id);const view=document.getElementById("view-field");
+  if(!f){view.innerHTML="";return;}
+  view.innerHTML=`
+    <div class="breadcrumb"><a onclick="showView('fields')">🗺️ Месторождения</a> <span>/</span> <b>${f.name}</b></div>
+    <div class="toolbar" style="margin-top:2px">
+      <h2 class="section" style="margin:0">${f.name}</h2>
+      <span class="badge">Всего: <b id="fldTotal-${id}" style="color:var(--accent)">${fmt(fieldTotal(id))}</b> ед.</span>
+      <div class="grow"></div>
+      <input type="search" id="fldSearch-${id}" placeholder="Поиск позиции…" style="max-width:220px">
+      <label class="chk"><input type="checkbox" id="fldShowAll-${id}"${fldShowAll?" checked":""}> Показать все позиции</label>
+      ${can("move")?`<button class="btn sm" onclick="startMove(null,null,'${id}')">🔄 Переместить</button>`:""}
+    </div>
+    <div class="muted" style="font-size:12.5px;margin-bottom:8px">Показаны только позиции с остатком. Чтобы внести новую — нажмите «Добавить» в нужной категории.</div>
+    ${CAT_KEYS.map(cat=>catPanel(id,cat)).join("")}`;
+  CAT_KEYS.forEach(cat=>wireCatTable(id,cat));
+  const s=document.getElementById(`fldSearch-${id}`),z=document.getElementById(`fldShowAll-${id}`);
+  const apply=()=>{fldShowAll=z.checked;filterFieldRows(id,s.value);};
+  s.addEventListener("input",()=>filterFieldRows(id,s.value));z.addEventListener("change",apply);
+}
+function addFieldPosition(fid,cat){
+  const sel=document.getElementById(`addSel-${fid}-${cat}`);const pid=sel.value;if(!pid)return;
+  fldRevealed[cat].add(pid);filterFieldRows(fid,(document.getElementById(`fldSearch-${fid}`)||{}).value);
+  rebuildAddSelect(fid,cat);
+  const row=document.querySelector(`#tb-${fid}-${cat} tr[data-pid="${pid}"]`);
+  if(row){row.scrollIntoView({block:"center"});const inp=row.querySelector("input.cell");if(inp&&!inp.disabled)inp.focus();}
+}
+function rebuildAddSelect(fid,cat){
+  const sel=document.getElementById(`addSel-${fid}-${cat}`);if(!sel)return;
+  const opts=posSorted(cat).filter(p=>sumC(counts(fid,p.id))===0&&!isRevealed(fid,cat,p.id))
+    .map(p=>`<option value="${p.id}">${CATS[cat].titleFn(p)}</option>`).join("");
+  sel.innerHTML=`<option value="">— выбрать ${CATS[cat].title} —</option>`+opts;
+}
+window.addFieldPosition=addFieldPosition;
+function catPanel(fid,cat){const cfg=CATS[cat];
+  const addCtrl=can("edit")?`<div class="grow"></div><select id="addSel-${fid}-${cat}" style="max-width:210px"></select> <button class="btn sm" onclick="addFieldPosition('${fid}','${cat}')">➕ Добавить</button>`:"";
+  return `<div class="cat-head">${cfg.icon} ${cfg.title} <span class="badge" id="cnt-${fid}-${cat}"></span>${addCtrl}</div>
+  <div class="panel"><div class="table-wrap"><table>
+    <thead><tr>${attrHeadCells(cat)}${LOC.map(l=>`<th>${l.label}</th>`).join("")}<th><span style="color:var(--${cfg.special.tone})">${cfg.special.label}</span></th><th>Остаток</th><th></th></tr></thead>
+    <tbody id="tb-${fid}-${cat}"></tbody><tfoot><tr id="tf-${fid}-${cat}"></tr></tfoot>
+  </table></div>${state.positions[cat].length?"":'<div class="empty">Нет позиций. Добавьте их в «Настройках».</div>'}</div>`;
+}
+function wireCatTable(fid,cat){const cfg=CATS[cat];const tb=document.getElementById(`tb-${fid}-${cat}`);
+  tb.innerHTML=posSorted(cat).map(p=>{const c=counts(fid,p.id);
+    const dis=can("edit")?"":" disabled";
+    const cells=countKeys.map(k=>`<td${k==="special"?` style="color:var(--${cfg.special.tone})"`:""}><input class="cell" type="number" min="0" step="1" value="${+c[k]||0}" data-fid="${fid}" data-pid="${p.id}" data-cat="${cat}" data-key="${k}"${dis}></td>`).join("");
+    const mvBtn=can("move")?`<button class="mv-btn" title="Переместить эту позицию" onclick="startMove('${cat}','${p.id}','${fid}')">🔄</button>`:"";
+    return `<tr data-title="${cfg.titleFn(p).toLowerCase()}" data-pid="${p.id}">${attrValCells(cat,p)}${cells}<td class="total" id="rt-${fid}-${p.id}">${fmt(sumC(c))}</td><td>${mvBtn}</td></tr>`;
+  }).join("")+`<tr id="norow-${fid}-${cat}" style="display:none"><td class="empty" colspan="${catColspan(cat)}">На этом месторождении нет позиций с остатком. Нажмите «Добавить», чтобы внести.</td></tr>`;
+  tb.querySelectorAll("input.cell").forEach(inp=>{inp.addEventListener("focus",e=>{e.target.dataset.old=e.target.value;e.target.select();});inp.addEventListener("input",onCellInput);inp.addEventListener("change",onCellChange);});
+  updateCatFoot(fid,cat);rebuildAddSelect(fid,cat);filterCatRows(fid,cat,"");
+}
+function updateCatFoot(fid,cat){const cfg=CATS[cat];const t=fieldCatTotals(fid,cat);
+  document.getElementById(`tf-${fid}-${cat}`).innerHTML=`<td class="left" colspan="${cfg.attrs.length}">ИТОГО ${cfg.title}</td><td>${fmt(t.base)}</td><td>${fmt(t.field)}</td><td>${fmt(t.wellhead)}</td><td>${fmt(t.inwell)}</td><td style="color:var(--${cfg.special.tone})">${fmt(t.special)}</td><td class="total">${fmt(t.total)}</td><td></td>`;}
+function onCellInput(e){const{fid,pid,cat,key}=e.target.dataset;let v=parseInt(e.target.value,10);if(isNaN(v)||v<0)v=0;
+  setCount(fid,pid,key,v);const rt=document.getElementById(`rt-${fid}-${pid}`);if(rt)rt.textContent=fmt(sumC(counts(fid,pid)));updateCatFoot(fid,cat);
+  const ft=document.getElementById(`fldTotal-${fid}`);if(ft)ft.textContent=fmt(fieldTotal(fid));debouncedSave();}
+function onCellChange(e){const{fid,pid,cat,key}=e.target.dataset;let v=parseInt(e.target.value,10);if(isNaN(v)||v<0)v=0;
+  const old=parseInt(e.target.dataset.old,10)||0;if(v!==old){logEntry({type:"adjust",cat,pid,positionTitle:posTitle(cat,pid),field:fid,fieldName:fieldName(fid),bucket:key,bucketLabel:bucketLabel(cat,key),oldVal:old,newVal:v,comment:"ручная корректировка"});e.target.dataset.old=v;save();if(key==="special")checkThresholdToast(cat);}}
+function filterCatRows(fid,cat,q){
+  q=(q||"").trim().toLowerCase();let visible=0;
+  document.querySelectorAll(`#tb-${fid}-${cat} tr[data-pid]`).forEach(tr=>{
+    const pid=tr.dataset.pid;
+    const mq=!q||tr.dataset.title.includes(q);
+    const nz=fldShowAll||sumC(counts(fid,pid))>0||isRevealed(fid,cat,pid);
+    const show=mq&&nz;tr.style.display=show?"":"none";if(show)visible++;
+  });
+  const nr=document.getElementById(`norow-${fid}-${cat}`);if(nr)nr.style.display=visible?"none":"";
+  const cnt=document.getElementById(`cnt-${fid}-${cat}`);if(cnt)cnt.textContent=posSorted(cat).filter(p=>sumC(counts(fid,p.id))>0).length+" с остатком";
+}
+function filterFieldRows(fid,q){CAT_KEYS.forEach(cat=>filterCatRows(fid,cat,q));}
+
+/* ---------- MOVEMENT ---------- */
+function startMove(cat,pid,fid){movePrefill={cat,pid,fid};showView("move");window.scrollTo(0,0);}
+function fieldOptions(sel){return state.fields.map(f=>`<option value="${f.id}"${f.id===sel?" selected":""}>${f.name}</option>`).join("");}
+function bucketOptions(cat,sel){return countKeys.map(k=>`<option value="${k}"${k===sel?" selected":""}>${bucketLabel(cat,k)}</option>`).join("");}
+function renderMoveView(){
+  const form=document.getElementById("moveForm");
+  if(!can("move")){form.innerHTML=`<div class="empty">У вашей роли («${ROLE_LABEL[currentRole()]}») нет прав на перемещение оборудования. Обратитесь к администратору.</div>`;document.getElementById("moveRecent").innerHTML="";return;}
+  if(!state.fields.length){form.innerHTML=`<div class="empty">Сначала добавьте месторождения на вкладке «Месторождения».</div>`;document.getElementById("moveRecent").innerHTML="";return;}
+  const pf=movePrefill||{};const cat=pf.cat||"nkt";
+  form.innerHTML=`
+    <div class="grid2">
+      <div><label class="lbl">Категория</label><select id="mvCat" class="full">${CAT_KEYS.map(c=>`<option value="${c}"${c===cat?" selected":""}>${CATS[c].icon} ${CATS[c].title}</option>`).join("")}</select></div>
+      <div><label class="lbl">Позиция</label><select id="mvPos" class="full"></select></div>
+      <div><label class="lbl">Количество</label><input type="number" id="mvQty" class="full" min="1" step="1" value="1"></div>
+    </div>
+    <div class="move-grid" style="margin-top:16px">
+      <div class="loc-box"><h4>📤 Откуда</h4>
+        <div class="fld"><label class="lbl">Месторождение</label><select id="mvFromField" class="full">${fieldOptions(pf.fid)}</select></div>
+        <div class="fld"><label class="lbl">Местонахождение</label><select id="mvFromBucket" class="full">${bucketOptions(cat)}</select></div>
+        <div>Доступно: <span class="avail" id="mvAvail">0</span></div>
+      </div>
+      <div class="move-arrow">➜</div>
+      <div class="loc-box"><h4>📥 Куда</h4>
+        <div class="fld"><label class="lbl">Месторождение</label><select id="mvToField" class="full">${fieldOptions(pf.fid)}</select></div>
+        <div class="fld"><label class="lbl">Местонахождение</label><select id="mvToBucket" class="full">${bucketOptions(cat,"field")}</select></div>
+      </div>
+    </div>
+    <div style="margin-top:16px"><label class="lbl">Комментарий (необязательно)</label><input type="text" id="mvComment" class="full" placeholder="напр. отгрузка на скважину №12"></div>
+    <div class="toolbar"><button class="btn" id="mvDoBtn">✅ Выполнить перемещение</button><span class="hint" id="mvMsg"></span></div>`;
+  const catSel=document.getElementById("mvCat");
+  const fillPos=()=>{const c=catSel.value;document.getElementById("mvPos").innerHTML=posSorted(c).map(p=>`<option value="${p.id}"${p.id===pf.pid?" selected":""}>${CATS[c].titleFn(p)}</option>`).join("");
+    document.getElementById("mvFromBucket").innerHTML=bucketOptions(c,document.getElementById("mvFromBucket").value||"base");
+    document.getElementById("mvToBucket").innerHTML=bucketOptions(c,document.getElementById("mvToBucket").value||"field");};
+  fillPos();
+  const upAvail=()=>{const c=catSel.value,fid=document.getElementById("mvFromField").value,pid=document.getElementById("mvPos").value,bk=document.getElementById("mvFromBucket").value;
+    const av=+counts(fid,pid)[bk]||0;const el=document.getElementById("mvAvail");el.textContent=fmt(av);el.className="avail"+(av<=0?" zero":"");};
+  catSel.addEventListener("change",()=>{fillPos();upAvail();});
+  ["mvPos","mvFromField","mvFromBucket"].forEach(id=>document.getElementById(id).addEventListener("change",upAvail));
+  upAvail();
+  document.getElementById("mvDoBtn").onclick=doMove;
+  movePrefill=null;
+  renderMoveRecent();
+}
+function doMove(){
+  const cat=document.getElementById("mvCat").value;
+  const pid=document.getElementById("mvPos").value;
+  const qty=parseInt(document.getElementById("mvQty").value,10);
+  const fromField=document.getElementById("mvFromField").value, fromBucket=document.getElementById("mvFromBucket").value;
+  const toField=document.getElementById("mvToField").value, toBucket=document.getElementById("mvToBucket").value;
+  const comment=document.getElementById("mvComment").value.trim();
+  const msg=document.getElementById("mvMsg");
+  if(!pid){msg.textContent="Выберите позицию";return;}
+  if(!qty||qty<=0){msg.textContent="Укажите количество больше 0";return;}
+  if(fromField===toField&&fromBucket===toBucket){msg.textContent="Источник и приёмник совпадают";return;}
+  const avail=+counts(fromField,pid)[fromBucket]||0;
+  if(qty>avail){msg.textContent=`Недостаточно: доступно только ${fmt(avail)}`;return;}
+  const title=posTitle(cat,pid);
+  if(!confirm(`Переместить ${qty} шт «${title}»\nиз: ${fieldName(fromField)} · ${bucketLabel(cat,fromBucket)}\nв: ${fieldName(toField)} · ${bucketLabel(cat,toBucket)}?`))return;
+  setCount(fromField,pid,fromBucket,avail-qty);
+  setCount(toField,pid,toBucket,(+counts(toField,pid)[toBucket]||0)+qty);
+  logEntry({type:"move",cat,pid,positionTitle:title,fromField,fromFieldName:fieldName(fromField),fromBucket,fromBucketLabel:bucketLabel(cat,fromBucket),toField,toFieldName:fieldName(toField),toBucket,toBucketLabel:bucketLabel(cat,toBucket),qty,comment});
+  save();toast(`Перемещено ${qty} шт «${title}»`);
+  if(toBucket==="special")checkThresholdToast(cat);
+  document.getElementById("mvQty").value=1;document.getElementById("mvComment").value="";msg.textContent="";
+  const upAvail=()=>{const av=+counts(fromField,pid)[fromBucket]||0;const el=document.getElementById("mvAvail");el.textContent=fmt(av);el.className="avail"+(av<=0?" zero":"");};upAvail();
+  renderMoveRecent();
+}
+function renderMoveRecent(){
+  const moves=state.log.filter(e=>e.type==="move").slice(-8).reverse();
+  document.getElementById("moveRecent").innerHTML=moves.length?moves.map(e=>`<tr><td class="left muted">${ruDateTime(e.date)}</td><td class="left">${e.positionTitle}</td><td class="left">${e.fromFieldName} · ${e.fromBucketLabel} → ${e.toFieldName} · ${e.toBucketLabel}</td><td>${fmt(e.qty)}</td></tr>`).join(""):`<tr><td colspan="4" class="empty">Перемещений ещё не было</td></tr>`;
+}
+
+/* ---------- JOURNAL ---------- */
+function renderJournal(){
+  const jc=document.getElementById("jCat");if(jc.options.length<=1)jc.innerHTML=`<option value="">Все категории</option>`+CAT_KEYS.map(c=>`<option value="${c}">${CATS[c].title}</option>`).join("");
+  const jf=document.getElementById("jField");jf.innerHTML=`<option value="">Все месторождения</option>`+state.fields.map(f=>`<option value="${f.id}">${f.name}</option>`).join("");
+  applyJournalFilter();
+}
+function applyJournalFilter(){
+  const q=document.getElementById("jSearch").value.trim().toLowerCase();
+  const cat=document.getElementById("jCat").value, fid=document.getElementById("jField").value;
+  const showAdj=document.getElementById("jShowAdjust").checked;
+  let rows=[...state.log].reverse().filter(e=>{
+    if(!showAdj&&e.type==="adjust")return false;
+    if(cat&&e.cat!==cat)return false;
+    if(fid){if(e.type==="move"){if(e.fromField!==fid&&e.toField!==fid)return false;}else if(e.field!==fid)return false;}
+    if(q){const hay=(e.positionTitle+" "+(e.comment||"")).toLowerCase();if(!hay.includes(q))return false;}
+    return true;
+  });
+  document.getElementById("journalEmpty").style.display=rows.length?"none":"block";
+  document.getElementById("journalBody").innerHTML=rows.map(e=>{
+    let from,to,qty,tag;
+    if(e.type==="move"){from=`${e.fromFieldName} · ${e.fromBucketLabel}`;to=`${e.toFieldName} · ${e.toBucketLabel}`;qty=fmt(e.qty);tag='<span class="tag move">Перемещение</span>';}
+    else{const d=e.newVal-e.oldVal;from=`${e.fieldName} · ${e.bucketLabel} (${fmt(e.oldVal)})`;to=`${e.fieldName} · ${e.bucketLabel} (${fmt(e.newVal)})`;qty=(d>=0?"+":"")+fmt(d);tag='<span class="tag adjust">Корректировка</span>';}
+    return `<tr><td class="left muted">${ruDateTime(e.date)}</td><td class="left">${e.user}</td><td class="left">${tag}</td><td class="left">${CATS[e.cat]?CATS[e.cat].title:""}</td><td class="left">${e.positionTitle}</td><td class="left">${from}</td><td class="left">${to}</td><td>${qty}</td><td class="left muted">${e.comment||""}</td></tr>`;
+  }).join("");
+}
+function exportJournalCSV(){
+  const sep=";";const L=[["Дата и время","Пользователь","Тип","Категория","Позиция","Откуда","Куда","Количество","Комментарий"].join(sep)];
+  for(const e of state.log){let from,to,qty,type;
+    if(e.type==="move"){type="Перемещение";from=`${e.fromFieldName} · ${e.fromBucketLabel}`;to=`${e.toFieldName} · ${e.toBucketLabel}`;qty=e.qty;}
+    else{type="Корректировка";from=`${e.fieldName} · ${e.bucketLabel} (${e.oldVal})`;to=`(${e.newVal})`;qty=e.newVal-e.oldVal;}
+    L.push([ruDateTime(e.date),e.user,type,CATS[e.cat]?CATS[e.cat].title:"",e.positionTitle,from,to,qty,(e.comment||"").replace(/;/g,",")].join(sep));}
+  downloadBlob(new Blob(["﻿"+L.join("\r\n")],{type:"text/csv;charset=utf-8"}),`журнал_${dstamp()}.csv`);toast("Журнал экспортирован");
+}
+
+/* ---------- SUMMARY ---------- */
+function renderSummary(){
+  const hz=document.getElementById("sumHideZero").checked;
+  const mode=document.getElementById("sumMode").value;
+  document.getElementById("summaryContent").innerHTML=CAT_KEYS.map(cat=>mode==="byField"?summaryByField(cat,hz):summaryByLoc(cat,hz)).join("");
+}
+function summaryByLoc(cat,hz){const cfg=CATS[cat];
+  const rows=posSorted(cat).map(p=>{const t=globalPosTotals(cat,p.id);const tot=sumC(t);if(hz&&tot===0)return "";
+    return `<tr>${attrValCells(cat,p)}<td>${fmt(t.base)}</td><td>${fmt(t.field)}</td><td>${fmt(t.wellhead)}</td><td>${fmt(t.inwell)}</td><td style="color:var(--${cfg.special.tone})">${fmt(t.special)}</td><td class="total">${fmt(tot)}</td></tr>`;}).join("");
+  const g=globalCatTotals(cat);
+  return `<div class="cat-head">${cfg.icon} ${cfg.title}</div><div class="panel"><div class="table-wrap"><table>
+    <thead><tr>${attrHeadCells(cat)}${LOC.map(l=>`<th>${l.label}</th>`).join("")}<th><span style="color:var(--${cfg.special.tone})">${cfg.special.label}</span></th><th>Остаток</th></tr></thead>
+    <tbody>${rows||`<tr><td class="empty" colspan="${catColspan(cat)}">Нет данных</td></tr>`}</tbody>
+    <tfoot><tr><td class="left" colspan="${cfg.attrs.length}">ИТОГО ${cfg.title}</td><td>${fmt(g.base)}</td><td>${fmt(g.field)}</td><td>${fmt(g.wellhead)}</td><td>${fmt(g.inwell)}</td><td style="color:var(--${cfg.special.tone})">${fmt(g.special)}</td><td class="total">${fmt(g.total)}</td></tr></tfoot>
+  </table></div></div>`;
+}
+function summaryByField(cat,hz){const cfg=CATS[cat];
+  const colTotals=state.fields.map(()=>0);
+  const rows=posSorted(cat).map(p=>{const cells=state.fields.map(f=>sumC(counts(f.id,p.id)));const tot=cells.reduce((a,b)=>a+b,0);if(hz&&tot===0)return "";
+    cells.forEach((v,i)=>colTotals[i]+=v);
+    return `<tr>${attrValCells(cat,p)}${cells.map(v=>`<td>${fmt(v)}</td>`).join("")}<td class="total">${fmt(tot)}</td></tr>`;}).join("");
+  const grand=colTotals.reduce((a,b)=>a+b,0);
+  const emptyCol=cfg.attrs.length+state.fields.length+1;
+  return `<div class="cat-head">${cfg.icon} ${cfg.title}</div><div class="panel"><div class="table-wrap"><table>
+    <thead><tr>${attrHeadCells(cat)}${state.fields.map(f=>`<th>${f.name}</th>`).join("")}<th>Всего</th></tr></thead>
+    <tbody>${rows||`<tr><td class="empty" colspan="${emptyCol}">Нет данных</td></tr>`}</tbody>
+    <tfoot><tr><td class="left" colspan="${cfg.attrs.length}">ИТОГО ${cfg.title}</td>${colTotals.map(v=>`<td>${fmt(v)}</td>`).join("")}<td class="total">${fmt(grand)}</td></tr></tfoot>
+  </table></div></div>`;
+}
+
+/* ---------- REPORTS ---------- */
+function renderReportsControls(){
+  const rf=document.getElementById("rField");rf.innerHTML=state.fields.map(f=>`<option value="${f.id}">${f.name}</option>`).join("");
+  toggleRFieldWrap();
+}
+function toggleRFieldWrap(){document.getElementById("rFieldWrap").style.display=document.getElementById("rType").value==="field"?"":"none";}
+function buildReport(type,fieldId,dateStr){
+  const inv=dateStr?inventoryAsOf(dateStr):state.inv;
+  const asOf=dateStr?("по состоянию на "+ruDate(dateStr)):("на текущий момент, "+ruDateTime(nowLocal()));
+  const R={title:"",subtitle:asOf,tables:[]};
+  const bucketHead=LOC.map(l=>l.label);
+  if(type==="field"){
+    const fn=fieldName(fieldId);R.title=`Отчёт по месторождению: ${fn}`;
+    for(const cat of CAT_KEYS){const cfg=CATS[cat];
+      const rows=posSorted(cat).map(p=>{const c=counts(fieldId,p.id,inv);return [cfg.titleFn(p),c.base,c.field,c.wellhead,c.inwell,c.special,sumC(c)];});
+      const t=fieldCatTotals(fieldId,cat,inv);
+      R.tables.push({caption:`${cfg.icon} ${cfg.title}`,head:["Позиция",...bucketHead,cfg.special.label,"Остаток"],rows,foot:["ИТОГО",t.base,t.field,t.wellhead,t.inwell,t.special,t.total]});
+    }
+  }else if(type==="nkt"||type==="packers"||type==="agrp"){
+    const cat=type,cfg=CATS[cat];R.title=`Отчёт по категории: ${cfg.title}`;
+    const rows=posSorted(cat).map(p=>{const t=globalPosTotals(cat,p.id,inv);return [cfg.titleFn(p),t.base,t.field,t.wellhead,t.inwell,t.special,sumC(t)];});
+    const g=globalCatTotals(cat,inv);
+    R.tables.push({caption:`${cfg.title} — остатки по местонахождению (все месторождения)`,head:["Позиция",...bucketHead,cfg.special.label,"Остаток"],rows,foot:["ИТОГО",g.base,g.field,g.wellhead,g.inwell,g.special,g.total]});
+    const rows2=posSorted(cat).map(p=>{const cells=state.fields.map(f=>sumC(counts(f.id,p.id,inv)));return [cfg.titleFn(p),...cells,cells.reduce((a,b)=>a+b,0)];});
+    const foot2=["ИТОГО",...state.fields.map(f=>fieldCatSum(f.id,cat,inv)),globalCatTotals(cat,inv).total];
+    R.tables.push({caption:`${cfg.title} — распределение по месторождениям`,head:["Позиция",...state.fields.map(f=>f.name),"Всего"],rows:rows2,foot:foot2});
+  }else if(type==="repair"){
+    R.title="Отчёт по оборудованию в ремонте";const rows=[];let tot=0;
+    for(const cat of ["packers","agrp"])for(const f of state.fields)for(const p of posSorted(cat)){const sp=+counts(f.id,p.id,inv).special||0;if(sp>0){rows.push([f.name,CATS[cat].title,CATS[cat].titleFn(p),sp]);tot+=sp;}}
+    R.tables.push({caption:"Требует ремонта (Пакеры + АГРП)",head:["Месторождение","Категория","Позиция","Кол-во"],rows,foot:["ИТОГО","","",tot]});
+  }else if(type==="defect"){
+    R.title="Отчёт по бракованному оборудованию";const rows=[];let tot=0;
+    for(const f of state.fields)for(const p of posSorted("nkt")){const sp=+counts(f.id,p.id,inv).special||0;if(sp>0){rows.push([f.name,CATS.nkt.titleFn(p),sp]);tot+=sp;}}
+    R.tables.push({caption:"Брак (НКТ)",head:["Месторождение","Позиция","Кол-во"],rows,foot:["ИТОГО","",tot]});
+  }
+  return R;
+}
+function reportTablesHTML(R,forExport){
+  const th=(a,cls)=>`<th${cls?' class="'+cls+'"':""}>${a}</th>`;
+  return R.tables.map(t=>{
+    const head=`<tr>${t.head.map((h,i)=>th(h,i===0?"left":"")).join("")}</tr>`;
+    const body=t.rows.length?t.rows.map(r=>`<tr>${r.map((c,i)=>i===0?`<td class="left">${c}</td>`:`<td${i===r.length-1?' class="total"':""}>${fmt(c)}</td>`).join("")}</tr>`).join(""):`<tr><td class="left" colspan="${t.head.length}">Нет данных</td></tr>`;
+    const foot=t.foot?`<tfoot><tr>${t.foot.map((c,i)=>i===0?`<td class="left">${c}</td>`:`<td${i===t.foot.length-1?' class="total"':""}>${c===""?"":fmt(c)}</td>`).join("")}</tr></tfoot>`:"";
+    return `${forExport?`<h2>${t.caption}</h2>`:`<div class="cat-head">${t.caption}</div>`}<div class="panel"><div class="table-wrap"><table><thead>${head}</thead><tbody>${body}</tbody>${foot}</table></div></div>`;
+  }).join("");
+}
+let lastReport=null;
+function generateReport(){
+  const type=document.getElementById("rType").value,fid=document.getElementById("rField").value,date=document.getElementById("rDate").value;
+  if(type==="field"&&!fid){toast("Выберите месторождение");return null;}
+  const R=buildReport(type,fid,date);lastReport=R;
+  document.getElementById("reportOutput").innerHTML=`<div class="cat-head" style="display:block"><div>${R.title}</div><div class="muted" style="font-size:13px;font-weight:400">${R.subtitle}</div></div>`+reportTablesHTML(R,false);
+  return R;
+}
+function reportToExcel(){
+  const R=lastReport||generateReport();if(!R)return;
+  const style=`<style>table{border-collapse:collapse}th,td{border:1px solid #999;padding:4px 8px;mso-number-format:"\\@"}th{background:#dbe5f1;text-align:center}</style>`;
+  let html=`<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8">${style}</head><body>`;
+  html+=`<h3>${R.title}</h3><div>${R.subtitle}</div><br>`;
+  for(const t of R.tables){html+=`<h4>${t.caption}</h4><table><tr>${t.head.map(h=>`<th>${h}</th>`).join("")}</tr>`;
+    for(const r of t.rows)html+=`<tr>${r.map((c,i)=>`<td>${i===0?c:c}</td>`).join("")}</tr>`;
+    if(t.foot)html+=`<tr>${t.foot.map(c=>`<td><b>${c}</b></td>`).join("")}</tr>`;
+    html+=`</table><br>`;}
+  html+=`</body></html>`;
+  downloadBlob(new Blob(["﻿"+html],{type:"application/vnd.ms-excel;charset=utf-8"}),`отчёт_${dstamp()}.xls`);toast("Excel-файл сохранён");
+}
+function reportToPDF(){
+  const R=lastReport||generateReport();if(!R)return;
+  document.getElementById("printArea").innerHTML=`<h1>${R.title}</h1><div style="margin-bottom:12px">${R.subtitle}</div>`+reportTablesHTML(R,true);
+  window.print();
+}
+
+/* ---------- SETTINGS ---------- */
+function renderPosManage(){
+  document.getElementById("posManage").innerHTML=CAT_KEYS.map(cat=>{const cfg=CATS[cat];
+    const chips=posSorted(cat).map(p=>`<span class="badge" style="margin:3px;display:inline-flex;align-items:center;gap:6px">${cfg.titleFn(p)} <button class="row-del" style="font-size:13px;padding:0 2px" title="Удалить" onclick="delPosition('${cat}','${p.id}')">✕</button></span>`).join("");
+    return `<div style="margin-bottom:16px"><div style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><b>${cfg.icon} ${cfg.title}</b><button class="btn sm" onclick="openAddModal('${cat}')">➕ Добавить позицию</button></div><div>${chips||'<span class="muted">Нет позиций</span>'}</div></div>`;}).join("");
+}
+function delPosition(cat,pid){const p=posById(cat,pid);if(!p)return;if(!confirm(`Удалить позицию «${CATS[cat].titleFn(p)}» из всех месторождений?`))return;
+  state.positions[cat]=state.positions[cat].filter(x=>x.id!==pid);for(const fid of Object.keys(state.inv))if(state.inv[fid])delete state.inv[fid][pid];save();renderPosManage();toast("Позиция удалена");}
+let modalCtx=null;
+function openAddModal(cat){const cfg=CATS[cat];modalCtx={cat};document.getElementById("modalTitle").textContent=`${cfg.icon} Добавить позицию — ${cfg.title}`;
+  document.getElementById("modalBody").innerHTML=cfg.attrs.map(a=>`<div class="field"><label class="lbl">${a.label}</label><select id="m-${a.key}" class="full">${state.ref[a.ref].map(v=>`<option value="${v}">${v}</option>`).join("")}</select></div>`).join("")+`<div class="hint">Позиция появится во всех месторождениях.</div>`;
+  document.getElementById("modalBg").classList.add("open");}
+function closeModal(){document.getElementById("modalBg").classList.remove("open");modalCtx=null;}
+function confirmAdd(){if(!modalCtx)return;const{cat}=modalCtx;const cfg=CATS[cat];const p={id:uid()};for(const a of cfg.attrs)p[a.key]=document.getElementById("m-"+a.key).value;
+  if(state.positions[cat].some(x=>comboKey(cat,x)===comboKey(cat,p))){toast("Такая позиция уже есть");return;}state.positions[cat].push(p);save();closeModal();renderPosManage();toast("Добавлено: "+cfg.titleFn(p));}
+function fillRefFields(){for(const key of Object.keys(DEFAULT_REF)){const el=document.getElementById("ref-"+key);if(el)el.value=(state.ref[key]||[]).join(", ");}
+  document.getElementById("thDefectNkt").value=state.thresholds.defectNkt;
+  document.getElementById("thRepairPackers").value=state.thresholds.repairPackers;
+  document.getElementById("thRepairAgrp").value=state.thresholds.repairAgrp;}
+function saveThresholds(){const g=id=>{let v=parseInt(document.getElementById(id).value,10);return isNaN(v)||v<0?0:v;};
+  state.thresholds={defectNkt:g("thDefectNkt"),repairPackers:g("thRepairPackers"),repairAgrp:g("thRepairAgrp")};save();refreshAlertBadge();if(document.getElementById("view-dash").classList.contains("active"))renderDashboard();toast("Пороги сохранены");}
+function saveRef(){const parse=s=>s.split(/[,\n;]+/).map(x=>x.trim()).filter(Boolean);for(const key of Object.keys(DEFAULT_REF)){const el=document.getElementById("ref-"+key);if(el){const a=parse(el.value);if(a.length)state.ref[key]=a;}}save();fillRefFields();toast("Справочники сохранены");}
+function seedMissing(){const b=CAT_KEYS.reduce((s,c)=>s+state.positions[c].length,0);seedPositions(state);const a=CAT_KEYS.reduce((s,c)=>s+state.positions[c].length,0);save();renderPosManage();toast(a>b?`Добавлено позиций: ${a-b}`:"Все позиции уже существуют");}
+function updateUserBar(){const u=currentUser();document.getElementById("userName").textContent=u?u.name:"—";document.getElementById("userRole").textContent=u?"· "+ROLE_LABEL[u.role]:"";}
+function applyRoleUI(){
+  updateUserBar();
+  const tu=document.getElementById("tabUsers");if(tu)tu.style.display=can("users")?"":"none";
+  ["panelThresholds","panelRef","panelPos"].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display=can("settings")?"":"none";});
+  const fb=document.getElementById("fieldAddBar");if(fb)fb.style.display=can("manageFields")?"":"none";
+  const ib=document.getElementById("importBtn");if(ib)ib.style.display=can("data")?"":"none";
+  const rb=document.getElementById("resetBtn");if(rb)rb.style.display=can("data")?"":"none";
+}
+function permsText(role){return role==="admin"?"полный доступ":(role==="operator"?"остатки, перемещения":"только просмотр");}
+function renderUsers(){
+  document.getElementById("usersBody").innerHTML=state.users.map(u=>`<tr>
+    <td class="left">${u.name}${u.id===state.currentUserId?' <span class="badge">вы</span>':""}</td>
+    <td class="left">${ROLE_LABEL[u.role]||u.role}</td><td class="left">${u.pin?"🔒 задан":"—"}</td>
+    <td class="left muted" style="font-size:12px">${permsText(u.role)}</td>
+    <td><button class="mini-btn" title="Изменить" onclick="editUser('${u.id}')">✏️</button> <button class="mini-btn" title="Удалить" onclick="removeUser('${u.id}')">🗑️</button></td></tr>`).join("");
+}
+let userEditId=null;
+function openUserModal(id){userEditId=id||null;const u=id?state.users.find(x=>x.id===id):null;
+  document.getElementById("userModalTitle").textContent=u?"Изменить пользователя":"Новый пользователь";
+  document.getElementById("uName").value=u?u.name:"";document.getElementById("uRole").value=u?u.role:"operator";document.getElementById("uPin").value=u?u.pin:"";document.getElementById("uMsg").textContent="";
+  document.getElementById("userBg").classList.add("open");}
+function editUser(id){openUserModal(id);}
+function saveUserModal(){
+  const name=document.getElementById("uName").value.trim(),role=document.getElementById("uRole").value,pin=document.getElementById("uPin").value.trim();
+  const msg=document.getElementById("uMsg");
+  if(!name){msg.textContent="Введите имя";return;}
+  if(state.users.some(u=>u.name.toLowerCase()===name.toLowerCase()&&u.id!==userEditId)){msg.textContent="Такое имя уже есть";return;}
+  if(userEditId){const u=state.users.find(x=>x.id===userEditId);
+    if(u.role==="admin"&&role!=="admin"&&state.users.filter(x=>x.role==="admin").length<=1){msg.textContent="Нельзя убрать роль у единственного администратора";return;}
+    u.name=name;u.role=role;u.pin=pin;}
+  else state.users.push({id:uid(),name,role,pin});
+  save();document.getElementById("userBg").classList.remove("open");renderUsers();applyRoleUI();toast("Сохранено");}
+function removeUser(id){const u=state.users.find(x=>x.id===id);if(!u)return;
+  if(u.role==="admin"&&state.users.filter(x=>x.role==="admin").length<=1){toast("Нельзя удалить единственного администратора",true);return;}
+  if(id===state.currentUserId){toast("Нельзя удалить текущего пользователя",true);return;}
+  if(!confirm(`Удалить пользователя «${u.name}»?`))return;
+  state.users=state.users.filter(x=>x.id!==id);save();renderUsers();toast("Удалён");}
+function openLogin(){
+  const sel=document.getElementById("loginUser");
+  sel.innerHTML=state.users.map(u=>`<option value="${u.id}"${u.id===state.currentUserId?" selected":""}>${u.name} — ${ROLE_LABEL[u.role]}</option>`).join("");
+  document.getElementById("loginPin").value="";document.getElementById("loginMsg").textContent="";
+  const upd=()=>{const u=state.users.find(x=>x.id===sel.value);document.getElementById("loginPinWrap").style.display=(u&&u.pin)?"":"none";};
+  sel.onchange=upd;upd();document.getElementById("loginBg").classList.add("open");}
+function doLogin(){
+  const sel=document.getElementById("loginUser"),u=state.users.find(x=>x.id===sel.value);if(!u)return;
+  if(u.pin&&document.getElementById("loginPin").value!==u.pin){document.getElementById("loginMsg").textContent="Неверный PIN";return;}
+  state.currentUserId=u.id;save();document.getElementById("loginBg").classList.remove("open");applyRoleUI();
+  const active=document.querySelector("nav.tabs button.active");showView(active?active.dataset.view:"dash");
+  toast("Вход: "+u.name+" ("+ROLE_LABEL[u.role]+")");}
+
+function exportJSON(){downloadBlob(new Blob([JSON.stringify(state,null,2)],{type:"application/json"}),`оборудование_${dstamp()}.json`);toast("Экспортировано");}
+function exportCSV(){const sep=";";const L=[["Месторождение","Категория","Позиция","База","На месторождении","Устье","В скважине","Брак/Ремонт","Остаток"].join(sep)];
+  for(const f of state.fields)for(const cat of CAT_KEYS)for(const p of posSorted(cat)){const c=counts(f.id,p.id);L.push([f.name,CATS[cat].title,CATS[cat].titleFn(p),c.base,c.field,c.wellhead,c.inwell,c.special,sumC(c)].join(sep));}
+  downloadBlob(new Blob(["﻿"+L.join("\r\n")],{type:"text/csv;charset=utf-8"}),`остатки_${dstamp()}.csv`);toast("CSV экспортирован");}
+function importJSON(file){const rd=new FileReader();rd.onload=()=>{try{let s=JSON.parse(rd.result);s=s.positions?normalize(s):migrateV1(s);state=s;save();applyTheme();fillRefFields();renderPosManage();applyRoleUI();showView("dash");toast("Данные импортированы");}catch(e){toast("Ошибка импорта: "+e.message,true);}};rd.readAsText(file);}
+function downloadBlob(blob,name){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
+function dstamp(){const d=new Date(),p=n=>String(n).padStart(2,"0");return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;}
+function resetData(){if(!confirm("Удалить ВСЕ данные, включая журнал операций и пользователей? Действие необратимо."))return;localStorage.removeItem(LS_KEY);localStorage.removeItem(OLD_KEY);state=freshState();save();applyTheme();fillRefFields();renderPosManage();applyRoleUI();showView("dash");toast("Данные очищены");}
+
+function applyTheme(){document.documentElement.setAttribute("data-theme",state.theme);document.getElementById("themeBtn").textContent=state.theme==="dark"?"☀️":"🌙";}
+function toggleTheme(){state.theme=state.theme==="dark"?"light":"dark";applyTheme();save();}
+let saveTimer=null;function debouncedSave(){clearTimeout(saveTimer);saveTimer=setTimeout(save,300);}
+let toastTimer=null;function toast(m,err){const t=document.getElementById("toast");t.textContent=m;t.className="toast show"+(err?" err":"");clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.className="toast",2600);}
+
+function showView(name,tab){
+  document.querySelectorAll(".view").forEach(s=>s.classList.toggle("active",s.id==="view-"+name));
+  const active=tab||name;document.querySelectorAll("nav.tabs button").forEach(b=>b.classList.toggle("active",b.dataset.view===active));
+  if(name==="dash")renderDashboard();
+  if(name==="fields")renderFieldsList();
+  if(name==="move")renderMoveView();
+  if(name==="journal")renderJournal();
+  if(name==="reports")renderReportsControls();
+  if(name==="summary")renderSummary();
+  if(name==="users"){if(!can("users")){showView("dash");return;}renderUsers();}
+  if(name==="settings")renderPosManage();
+}
+window.openField=openField;window.renameField=renameField;window.deleteField=deleteField;window.showView=showView;
+window.delPosition=delPosition;window.openAddModal=openAddModal;window.startMove=startMove;
+window.editUser=editUser;window.removeUser=removeUser;
+
+document.getElementById("tabs").addEventListener("click",e=>{const b=e.target.closest("button[data-view]");if(b)showView(b.dataset.view);});
+document.getElementById("themeBtn").onclick=toggleTheme;
+document.getElementById("userBtn").onclick=openLogin;
+document.getElementById("alertBell").onclick=()=>showView("dash");
+document.getElementById("addUserBtn").onclick=()=>openUserModal(null);
+document.getElementById("loginCancel").onclick=()=>document.getElementById("loginBg").classList.remove("open");
+document.getElementById("loginOk").onclick=doLogin;
+document.getElementById("loginBg").addEventListener("click",e=>{if(e.target.id==="loginBg")document.getElementById("loginBg").classList.remove("open");});
+document.getElementById("uCancel").onclick=()=>document.getElementById("userBg").classList.remove("open");
+document.getElementById("uOk").onclick=saveUserModal;
+document.getElementById("userBg").addEventListener("click",e=>{if(e.target.id==="userBg")document.getElementById("userBg").classList.remove("open");});
+document.getElementById("saveThBtn").onclick=saveThresholds;
+document.getElementById("addFieldBtn").onclick=()=>addField(document.getElementById("newFieldName").value);
+document.getElementById("newFieldName").addEventListener("keydown",e=>{if(e.key==="Enter")addField(e.target.value);});
+document.getElementById("sumHideZero").addEventListener("change",renderSummary);
+document.getElementById("sumMode").addEventListener("change",renderSummary);
+["jSearch","jCat","jField","jShowAdjust"].forEach(id=>document.getElementById(id).addEventListener("input",applyJournalFilter));
+document.getElementById("jShowAdjust").addEventListener("change",applyJournalFilter);
+document.getElementById("jCsvBtn").onclick=exportJournalCSV;
+document.getElementById("rType").addEventListener("change",toggleRFieldWrap);
+document.getElementById("rBuildBtn").onclick=generateReport;
+document.getElementById("rExcelBtn").onclick=reportToExcel;
+document.getElementById("rPdfBtn").onclick=reportToPDF;
+document.getElementById("saveRefBtn").onclick=saveRef;
+document.getElementById("seedBtn").onclick=seedMissing;
+document.getElementById("exportBtn").onclick=exportJSON;
+document.getElementById("csvBtn").onclick=exportCSV;
+document.getElementById("importBtn").onclick=()=>document.getElementById("importFile").click();
+document.getElementById("importFile").addEventListener("change",e=>{if(e.target.files[0])importJSON(e.target.files[0]);e.target.value="";});
+document.getElementById("resetBtn").onclick=resetData;
+document.getElementById("modalCancel").onclick=closeModal;
+document.getElementById("modalOk").onclick=confirmAdd;
+document.getElementById("modalBg").addEventListener("click",e=>{if(e.target.id==="modalBg")closeModal();});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeModal();});
+
+// init
+save();applyTheme();fillRefFields();applyRoleUI();renderPosManage();renderDashboard();
+</script>
+</body>
+</html>
