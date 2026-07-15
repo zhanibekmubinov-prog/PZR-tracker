@@ -21,6 +21,22 @@ export class AuthGuard implements CanActivate {
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
     const req = ctx.switchToHttp().getRequest();
+
+    // РЕЖИМ РАЗРАБОТКИ: если задан DEV_AUTH_EMAIL, вход без Microsoft
+    // (используется до настройки Entra ID; в проде переменную НЕ задавать).
+    const devEmail = process.env.DEV_AUTH_EMAIL;
+    if (devEmail) {
+      let user = await this.prisma.user.findUnique({ where: { email: devEmail } });
+      if (!user) {
+        user = await this.prisma.user.create({
+          data: { oid: 'dev-' + devEmail, email: devEmail, name: 'Разработчик (DEV)', role: 'ADMINISTRATOR' },
+        });
+      }
+      req.user = user;
+      req.claims = { dev: true };
+      return true;
+    }
+
     const header: string = req.headers['authorization'] || '';
     const match = header.match(/^Bearer (.+)$/i);
     if (!match) throw new UnauthorizedException('Требуется вход');

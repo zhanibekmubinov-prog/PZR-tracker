@@ -1,0 +1,134 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { Bucket, Category } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+
+const CATEGORIES: Category[] = [Category.NKT, Category.PACKER, Category.AGRP];
+const BUCKETS: Bucket[] = [Bucket.BASE, Bucket.FIELD, Bucket.WELLHEAD, Bucket.INWELL, Bucket.SPECIAL];
+
+@Injectable()
+export class InventoryService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  /** Данные для дашборда руководителя. */
+  async dashboard() {
+    const stock = await this.prisma.stock.findMany({
+      include: { position: true, site: { include: { district: true } } },
+    });
+
+    const byCategory: Record<string, number> = { NKT: 0, PACKER: 0, AGRP: 0 };
+    const byBucket: Record<string, number> = { BASE: 0, FIELD: 0, WELLHEAD: 0, INWELL: 0, SPECIAL: 0 };
+    const specialByCategory: Record<string, number> = { NKT: 0, PACKER: 0, AGRP: 0 };
+    const districtMap = new Map<string, number>();
+    let total = 0;
+
+    for (const s of stock) {
+      total += s.quantity;
+      byCategory[s.position.category] += s.quantity;
+      byBucket[s.bucket] += s.quantity;
+      if (s.bucket === Bucket.SPECIAL) specialByCategory[s.position.category] += s.quantity;
+      const dName = s.site.district?.name || 'Без района';
+      districtMap.set(dName, (districtMap.get(dName) || 0) + s.quantity);
+    }
+
+    return {
+      total,
+      byCategory,
+      byBucket,
+      defectNkt: specialByCategory.NKT, // брак НКТ
+      repairPackers: specialByCategory.PACKER, // пакеры на ремонте
+      repairAgrp: specialByCategory.AGRP, // АГРП на ремонте
+      byDistrict: [...districtMap.entries()]
+        .map(([district, quantity]) => ({ district, quantity }))
+        .sort((a, b) => b.quantity - a.quantity),
+    };
+  }
+
+  /** Объекты, сгруппированные по районам, с итогами. */
+  async sites() {
+    const districts = await this.prisma.district.findMany({ orderBy: { name: 'asc' } });
+    const sites = await this.prisma.site.findMany({ include: { stock: true }, orderBy: { name: 'asc' } });
+    const totalOf = (siteId: string) =>
+      sites.find((s) => s.id === siteId)!.stock.reduce((a, b) => a + b.quantity, 0);
+
+    const groups = districts.map((d) => {
+      const dSites = sites.filter((s) => s.districtId === d.id);
+      return {
+        id: d.id,
+        name: d.name,
+        total: dSites.reduce((a, s) => a + totalOf(s.id), 0),
+        sites: dSites.map((s) => ({ id: s.id, name: s.name, type: s.type, total: totalOf(s.id) })),
+      };
+    });
+    const orphan = sites.filter((s) => !s.districtId);
+    if (orphan.length) {
+      groups.push({
+        id: 'none',
+        name: 'Без района',
+        total: orphan.reduce((a, s) => a + totalOf(s.id), 0),
+        sites: orphan.map((s) => ({ id: s.id, name: s.name, type: s.type, total: totalOf(s.id) })),
+      });
+    }
+    return groups;
+  }
+
+  /** Номенклатура с суммарным остатком по каждой позиции. */
+  async positions() {
+    const positions = await this.prisma.position.findMany({
+      orderBy: [{ category: 'asc' }, { displayName: 'asc' }],
+    });
+    const sums = await this.prisma.stock.groupBy({ by: ['positionId'], _sum: { quantity: true } });
+    const totalById = new Map(sums.map((s) => [s.positionId, s._sum.quantity || 0]));
+    return positions.map((p) => ({ ...p, total: totalById.get(p.id) || 0 }));
+  }
+
+  /** Карточка оборудования: итог, разбивка по объектам и местонахождению, история. */
+  async card(positionId: string) {
+    const position = await this.prisma.position.findUnique({ where: { id: positionId } });
+    if (!position) throw new NotFoundException('Позиция не найдена');
+
+    const stock = await this.prisma.stock.findMany({
+      where: { positionId },
+      include: { site: { include: { district: true } } },
+    });
+
+    const byBucket: Record<string, number> = { BASE: 0, FIELD: 0, WELLHEAD: 0, INWELL: 0, SPECIAL: 0 };
+    const bySiteMap = new Map<string, { site: string; district: string; quantity: number }>();
+    let total = 0;
+    for (const s of stock) {
+      total += s.quantity;
+      byBucket[s.bucket] += s.quantity;
+      const key = s.siteId;
+      const prev = bySiteMap.get(key) || {
+        site: s.site.name,
+        district: s.site.district?.name || 'Без района',
+        quantity: 0,
+      };
+      prev.quantity += s.quantity;
+      bySiteMap.set(key, prev);
+    }
+
+    const history = await this.prisma.operation.findMany({
+      where: { positionId },
+      include: { fromSite: true, toSite: true },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+
+    return {
+      position,
+      total,
+      byBucket,
+      bySite: [...bySiteMap.values()].sort((a, b) => b.quantity - a.quantity),
+      history: history.map((o) => ({
+        id: o.id,
+        type: o.type,
+        quantity: o.quantity,
+        from: o.fromSite ? `${o.fromSite.name} · ${o.fromBucket}` : null,
+        to: o.toSite ? `${o.toSite.name} · ${o.toBucket}` : null,
+        userEmail: o.userEmail,
+        comment: o.comment,
+        createdAt: o.createdAt,
+      })),
+    };
+  }
+}
