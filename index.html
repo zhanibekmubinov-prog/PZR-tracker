@@ -151,6 +151,8 @@
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
   .toast.err{background:var(--red)}
   .cat-head{display:flex;align-items:center;gap:10px;margin:22px 0 10px;font-size:17px;font-weight:700}
+  .district-head{display:flex;align-items:center;gap:10px;margin:18px 0 12px;font-size:18px;font-weight:750;
+    padding-bottom:8px;border-bottom:2px solid var(--border)}
 
   #printArea{display:none}
   @media print{
@@ -210,10 +212,12 @@
     <h2 class="section">Месторождения</h2>
     <div class="muted">Создавайте любое количество месторождений. Нажмите на карточку, чтобы открыть инвентарь.</div>
     <div class="toolbar" id="fieldAddBar">
-      <input type="text" id="newFieldName" placeholder="Название месторождения (напр. Тенгиз)" style="min-width:260px">
-      <button class="btn" id="addFieldBtn">➕ Добавить месторождение</button>
+      <input type="text" id="newFieldName" placeholder="Название объекта (база / месторождение / скважина)" style="min-width:240px">
+      <input type="text" id="newFieldDistrict" list="districtList" placeholder="Район" style="min-width:170px">
+      <datalist id="districtList"></datalist>
+      <button class="btn" id="addFieldBtn">➕ Добавить объект</button>
     </div>
-    <div id="fieldsGrid" class="field-grid"></div>
+    <div id="fieldsGrid"></div>
     <div class="empty" id="fieldsEmpty" style="display:none">Месторождений пока нет. Добавьте первое выше.</div>
   </section>
 
@@ -382,7 +386,7 @@ const CATS={
 const CAT_KEYS=Object.keys(CATS);
 const countKeys=["base","field","wellhead","inwell","special"];
 const PALETTE=["#0d6efd","#e8850c","#1a9d5a","#8e44ad","#0aa2c0","#e0a800","#d33a3a","#5c6ac4","#e83e8c","#20c997","#fd7e14","#6f42c1"];
-const DEFAULT_REF={nktSizes:["89","73","60"],nktThreads:["TMK","VAM","EUE","NUE"],
+const DEFAULT_REF={nktSizes:["89","73","60","114"],nktThreads:["TMK","VAM","EUE","NUE","NEW VAM"],
   packerSizes:["92","112","114","116","118","122","136","142","145","152"],packerTypes:["ПРО-ЯМО","ПРО-ШМ"],agrpTypes:["65×70","80×105"]};
 const EXAMPLE_FIELDS=["Тенгиз","Королевское","Прорва","Каламкас"];
 
@@ -404,7 +408,7 @@ function nowLocal(){const d=new Date(),p=n=>String(n).padStart(2,"0");
 function ruDate(s){if(!s)return "";const[y,m,d]=s.slice(0,10).split("-");return `${d}.${m}.${y}`;}
 function ruDateTime(s){if(!s)return "";return ruDate(s)+" "+s.slice(11,16);}
 
-function freshState(){const s={ref:clone(DEFAULT_REF),positions:{nkt:[],packers:[],agrp:[]},fields:[],inv:{},log:[],theme:"light",users:[],currentUserId:null,thresholds:clone(DEFAULT_THRESHOLDS)};seedPositions(s);seedFields(s);seedUsers(s);return s;}
+function freshState(){const s={ref:clone(DEFAULT_REF),positions:{nkt:[],packers:[],agrp:[]},fields:[],districts:[],inv:{},log:[],theme:"light",users:[],currentUserId:null,thresholds:clone(DEFAULT_THRESHOLDS)};seedPositions(s);seedUsers(s);return s;}
 function seedUsers(s){if(!s.users||!s.users.length){const id=uid();s.users=[{id,name:(s.user||"Администратор"),role:"admin",pin:""}];s.currentUserId=id;}}
 function load(){
   try{const raw=localStorage.getItem(LS_KEY);if(raw)return normalize(JSON.parse(raw));
@@ -416,6 +420,7 @@ function normalize(s){
   s.positions=s.positions||{nkt:[],packers:[],agrp:[]};
   for(const c of CAT_KEYS)if(!Array.isArray(s.positions[c]))s.positions[c]=[];
   s.fields=Array.isArray(s.fields)?s.fields:[];
+  s.districts=Array.isArray(s.districts)?s.districts:[];
   s.inv=s.inv||{}; s.log=Array.isArray(s.log)?s.log:[];
   s.theme=s.theme||"light";
   s.users=Array.isArray(s.users)?s.users:[];
@@ -537,19 +542,41 @@ function attrHeadCells(cat){return CATS[cat].attrs.map(a=>`<th class="left">${a.
 function attrValCells(cat,p){return CATS[cat].attrs.map(a=>`<td class="left">${p[a.key]}${a.key==="size"?" мм":""}</td>`).join("");}
 function catColspan(cat){return CATS[cat].attrs.length+LOC.length+2;}
 function isRevealed(fid,cat,pid){return !!(fldRevealed[cat]&&fldRevealed[cat].has(pid));}
+function fieldGroups(){
+  const groups=state.districts.map(d=>({d,fields:state.fields.filter(f=>f.districtId===d.id)}));
+  const none=state.fields.filter(f=>!f.districtId||!state.districts.some(d=>d.id===f.districtId));
+  if(none.length)groups.push({d:null,fields:none});
+  return groups;
+}
+function fieldCardHTML(f,color){
+  return `<div class="field-card" onclick="openField('${f.id}')">
+    <div class="factions">${can("manageFields")?`<button class="mini-btn" title="Переименовать" onclick="event.stopPropagation();renameField('${f.id}')">✏️</button><button class="mini-btn" title="Удалить" onclick="event.stopPropagation();deleteField('${f.id}')">🗑️</button>`:""}</div>
+    <h3><span style="color:${color}">●</span> ${f.name}</h3>
+    <div class="ftotal">${fmt(fieldTotal(f.id))}</div><div class="muted" style="font-size:12.5px">единиц оборудования</div>
+    <div class="fmini"><span>НКТ: <b>${fmt(fieldCatSum(f.id,"nkt"))}</b></span><span>Пакеры: <b>${fmt(fieldCatSum(f.id,"packers"))}</b></span><span>АГРП: <b>${fmt(fieldCatSum(f.id,"agrp"))}</b></span></div>
+  </div>`;
+}
 function renderFieldsList(){
   document.getElementById("fieldsEmpty").style.display=state.fields.length?"none":"block";
-  document.getElementById("fieldsGrid").innerHTML=state.fields.map((f,i)=>`
-    <div class="field-card" onclick="openField('${f.id}')">
-      <div class="factions">${can("manageFields")?`<button class="mini-btn" title="Переименовать" onclick="event.stopPropagation();renameField('${f.id}')">✏️</button><button class="mini-btn" title="Удалить" onclick="event.stopPropagation();deleteField('${f.id}')">🗑️</button>`:""}</div>
-      <h3><span style="color:${PALETTE[i%PALETTE.length]}">●</span> ${f.name}</h3>
-      <div class="ftotal">${fmt(fieldTotal(f.id))}</div><div class="muted" style="font-size:12.5px">единиц оборудования</div>
-      <div class="fmini"><span>НКТ: <b>${fmt(fieldCatSum(f.id,"nkt"))}</b></span><span>Пакеры: <b>${fmt(fieldCatSum(f.id,"packers"))}</b></span><span>АГРП: <b>${fmt(fieldCatSum(f.id,"agrp"))}</b></span></div>
-    </div>`).join("");
+  const dl=document.getElementById("districtList");if(dl)dl.innerHTML=state.districts.map(d=>`<option value="${d.name}">`).join("");
+  let ci=0,html="";
+  for(const g of fieldGroups()){
+    const dTitle=g.d?g.d.name:"Без района";
+    const dTotal=g.fields.reduce((s,f)=>s+fieldTotal(f.id),0);
+    const ctrls=(g.d&&can("manageFields"))?` <button class="mini-btn" title="Переименовать район" onclick="renameDistrict('${g.d.id}')">✏️</button> <button class="mini-btn" title="Удалить район" onclick="deleteDistrict('${g.d.id}')">🗑️</button>`:"";
+    html+=`<div class="district-head">📍 ${dTitle} <span class="badge">${g.fields.length} объект(ов) · ${fmt(dTotal)} ед.</span>${ctrls}</div>
+      <div class="field-grid" style="margin-bottom:20px">${g.fields.map(f=>fieldCardHTML(f,PALETTE[(ci++)%PALETTE.length])).join("")}</div>`;
+  }
+  document.getElementById("fieldsGrid").innerHTML=html;
 }
-function addField(name){name=(name||"").trim();if(!name){toast("Введите название");return;}
-  if(state.fields.some(f=>f.name.toLowerCase()===name.toLowerCase())){toast("Такое месторождение уже есть");return;}
-  state.fields.push({id:uid(),name});save();renderFieldsList();document.getElementById("newFieldName").value="";toast("Добавлено: "+name);}
+function findOrCreateDistrict(name){name=(name||"").trim();if(!name)return null;let d=state.districts.find(x=>x.name.toLowerCase()===name.toLowerCase());if(!d){d={id:uid(),name};state.districts.push(d);}return d.id;}
+function addField(name,districtName){name=(name||"").trim();if(!name){toast("Введите название объекта");return;}
+  if(state.fields.some(f=>f.name.toLowerCase()===name.toLowerCase())){toast("Такой объект уже есть");return;}
+  const districtId=findOrCreateDistrict(districtName);
+  state.fields.push({id:uid(),name,districtId});save();renderFieldsList();
+  document.getElementById("newFieldName").value="";toast("Добавлено: "+name);}
+function renameDistrict(id){const d=state.districts.find(x=>x.id===id);if(!d)return;const n=prompt("Новое название района:",d.name);if(n==null)return;const nn=n.trim();if(!nn)return;d.name=nn;save();renderFieldsList();toast("Район переименован");}
+function deleteDistrict(id){const d=state.districts.find(x=>x.id===id);if(!d)return;const cnt=state.fields.filter(f=>f.districtId===id).length;if(!confirm(`Удалить район «${d.name}»?${cnt?` Его ${cnt} объект(ов) останутся без района (инвентарь сохранится).`:""}`))return;state.fields.forEach(f=>{if(f.districtId===id)f.districtId=null;});state.districts=state.districts.filter(x=>x.id!==id);save();renderFieldsList();toast("Район удалён");}
 function renameField(id){const f=state.fields.find(x=>x.id===id);if(!f)return;const n=prompt("Новое название:",f.name);if(n==null)return;const nn=n.trim();if(!nn)return;f.name=nn;save();renderFieldsList();if(currentFieldId===id)renderFieldDetail(id);toast("Переименовано");}
 function deleteField(id){const f=state.fields.find(x=>x.id===id);if(!f)return;if(!confirm(`Удалить месторождение «${f.name}» со всем инвентарём? (журнал операций сохранится)`))return;state.fields=state.fields.filter(x=>x.id!==id);delete state.inv[id];save();renderFieldsList();if(currentFieldId===id){currentFieldId=null;showView("fields");}toast("Удалено");}
 
@@ -628,7 +655,14 @@ function filterFieldRows(fid,q){CAT_KEYS.forEach(cat=>filterCatRows(fid,cat,q));
 
 /* ---------- MOVEMENT ---------- */
 function startMove(cat,pid,fid){movePrefill={cat,pid,fid};showView("move");window.scrollTo(0,0);}
-function fieldOptions(sel){return state.fields.map(f=>`<option value="${f.id}"${f.id===sel?" selected":""}>${f.name}</option>`).join("");}
+function fieldOptions(sel){
+  let html="";
+  for(const g of fieldGroups()){
+    const label=g.d?g.d.name:"Без района";
+    html+=`<optgroup label="${label}">`+g.fields.map(f=>`<option value="${f.id}"${f.id===sel?" selected":""}>${f.name}</option>`).join("")+`</optgroup>`;
+  }
+  return html;
+}
 function bucketOptions(cat,sel){return countKeys.map(k=>`<option value="${k}"${k===sel?" selected":""}>${bucketLabel(cat,k)}</option>`).join("");}
 function renderMoveView(){
   const form=document.getElementById("moveForm");
@@ -701,7 +735,7 @@ function renderMoveRecent(){
 /* ---------- JOURNAL ---------- */
 function renderJournal(){
   const jc=document.getElementById("jCat");if(jc.options.length<=1)jc.innerHTML=`<option value="">Все категории</option>`+CAT_KEYS.map(c=>`<option value="${c}">${CATS[c].title}</option>`).join("");
-  const jf=document.getElementById("jField");jf.innerHTML=`<option value="">Все месторождения</option>`+state.fields.map(f=>`<option value="${f.id}">${f.name}</option>`).join("");
+  const jf=document.getElementById("jField");jf.innerHTML=`<option value="">Все объекты</option>`+fieldOptions();
   applyJournalFilter();
 }
 function applyJournalFilter(){
@@ -764,7 +798,7 @@ function summaryByField(cat,hz){const cfg=CATS[cat];
 
 /* ---------- REPORTS ---------- */
 function renderReportsControls(){
-  const rf=document.getElementById("rField");rf.innerHTML=state.fields.map(f=>`<option value="${f.id}">${f.name}</option>`).join("");
+  const rf=document.getElementById("rField");rf.innerHTML=fieldOptions();
   toggleRFieldWrap();
 }
 function toggleRFieldWrap(){document.getElementById("rFieldWrap").style.display=document.getElementById("rType").value==="field"?"":"none";}
@@ -937,6 +971,7 @@ function showView(name,tab){
 window.openField=openField;window.renameField=renameField;window.deleteField=deleteField;window.showView=showView;
 window.delPosition=delPosition;window.openAddModal=openAddModal;window.startMove=startMove;
 window.editUser=editUser;window.removeUser=removeUser;
+window.renameDistrict=renameDistrict;window.deleteDistrict=deleteDistrict;
 
 document.getElementById("tabs").addEventListener("click",e=>{const b=e.target.closest("button[data-view]");if(b)showView(b.dataset.view);});
 document.getElementById("themeBtn").onclick=toggleTheme;
@@ -950,8 +985,8 @@ document.getElementById("uCancel").onclick=()=>document.getElementById("userBg")
 document.getElementById("uOk").onclick=saveUserModal;
 document.getElementById("userBg").addEventListener("click",e=>{if(e.target.id==="userBg")document.getElementById("userBg").classList.remove("open");});
 document.getElementById("saveThBtn").onclick=saveThresholds;
-document.getElementById("addFieldBtn").onclick=()=>addField(document.getElementById("newFieldName").value);
-document.getElementById("newFieldName").addEventListener("keydown",e=>{if(e.key==="Enter")addField(e.target.value);});
+document.getElementById("addFieldBtn").onclick=()=>addField(document.getElementById("newFieldName").value,document.getElementById("newFieldDistrict").value);
+document.getElementById("newFieldName").addEventListener("keydown",e=>{if(e.key==="Enter")addField(e.target.value,document.getElementById("newFieldDistrict").value);});
 document.getElementById("sumHideZero").addEventListener("change",renderSummary);
 document.getElementById("sumMode").addEventListener("change",renderSummary);
 ["jSearch","jCat","jField","jShowAdjust"].forEach(id=>document.getElementById(id).addEventListener("input",applyJournalFilter));
