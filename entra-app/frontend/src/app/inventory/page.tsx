@@ -1,7 +1,9 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/apiClient';
 import { APP_NAME } from '@/authConfig';
+import MovePanel from '@/components/MovePanel';
+import JournalPanel from '@/components/JournalPanel';
 
 const fmt = (n: number) => (n || 0).toLocaleString('ru-RU');
 
@@ -49,15 +51,15 @@ function Bars({ items }: { items: { label: string; value: number; color?: string
 }
 
 export default function InventoryPage() {
-  const [tab, setTab] = useState<'dash' | 'sites' | 'nomen'>('dash');
+  const [tab, setTab] = useState<'dash' | 'sites' | 'nomen' | 'move' | 'journal'>('dash');
   const [dash, setDash] = useState<any>(null);
   const [sites, setSites] = useState<any[]>([]);
   const [positions, setPositions] = useState<any[]>([]);
   const [card, setCard] = useState<any>(null);
   const [err, setErr] = useState('');
 
-  useEffect(() => {
-    Promise.all([apiFetch('/dashboard'), apiFetch('/sites'), apiFetch('/positions')])
+  const reload = useCallback(() => {
+    return Promise.all([apiFetch('/dashboard'), apiFetch('/sites'), apiFetch('/positions')])
       .then(([d, s, p]) => {
         setDash(d);
         setSites(s);
@@ -65,6 +67,10 @@ export default function InventoryPage() {
       })
       .catch((e) => setErr(e.message));
   }, []);
+
+  useEffect(() => {
+    reload();
+  }, [reload]);
 
   const openCard = (id: string) => {
     setCard({ loading: true });
@@ -86,6 +92,8 @@ export default function InventoryPage() {
         <button className={tab === 'dash' ? 'active' : ''} onClick={() => setTab('dash')}>📊 Дашборд</button>
         <button className={tab === 'sites' ? 'active' : ''} onClick={() => setTab('sites')}>🗺️ Объекты</button>
         <button className={tab === 'nomen' ? 'active' : ''} onClick={() => setTab('nomen')}>📦 Номенклатура</button>
+        <button className={tab === 'move' ? 'active' : ''} onClick={() => setTab('move')}>🔄 Перемещение</button>
+        <button className={tab === 'journal' ? 'active' : ''} onClick={() => setTab('journal')}>📒 Журнал</button>
       </nav>
 
       <main className="content">
@@ -155,6 +163,10 @@ export default function InventoryPage() {
             </table>
           </div>
         )}
+
+        {tab === 'move' && <MovePanel onDone={reload} />}
+
+        {tab === 'journal' && <JournalPanel canReverse onDone={reload} />}
       </main>
 
       {card && (

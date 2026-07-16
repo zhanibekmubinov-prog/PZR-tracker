@@ -1,11 +1,11 @@
 /**
- * Разовый перенос данных из офлайн-версии (стартовые-данные.json) в PostgreSQL.
+ * Разовый перенос данных из офлайн-версии (стартовые-данные.json) в Azure SQL (SQL Server).
  * Сопоставляет позиции по code и объекты по имени (они уже засеяны seed.ts),
  * заполняет таблицу Stock и создаёт операции INITIAL (для истории).
  *
  * Запуск (из entra-app/backend):
  *   npx ts-node prisma/import-legacy.ts [путь_к_json]
- * По умолчанию берётся ../../стартовые-данные.json (корень репозитория).
+ * По умолчанию берётся ../../../стартовые-данные.json (корень репозитория).
  */
 import { PrismaClient } from '@prisma/client';
 import { Bucket, OperationType, Category } from '../src/constants';
