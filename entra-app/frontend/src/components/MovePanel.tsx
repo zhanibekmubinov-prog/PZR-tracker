@@ -91,11 +91,11 @@ export default function MovePanel({ onDone }: { onDone: () => void }) {
 
   if (err) return <div className="err-box">Ошибка: {err}</div>;
 
-  const posOptions = positions.map((p) => (
-    <option key={p.id} value={p.id}>
-      {CAT_LABEL[p.category]} · {p.displayName}
-    </option>
-  ));
+  const CAT_ORDER = ['NKT', 'PACKER', 'AGRP'];
+  const posGroups = CAT_ORDER.map((cat) => ({
+    cat,
+    items: positions.filter((p) => p.category === cat),
+  })).filter((g) => g.items.length > 0);
   const siteOptions = sites.map((s) => (
     <option key={s.id} value={s.id}>
       {s.name}
@@ -120,7 +120,15 @@ export default function MovePanel({ onDone }: { onDone: () => void }) {
             onChange={(e) => setPositionId(e.target.value)}
           >
             <option value="">— выберите позицию —</option>
-            {posOptions}
+            {posGroups.map((g) => (
+              <optgroup key={g.cat} label={CAT_LABEL[g.cat]}>
+                {g.items.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.displayName}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
           </select>
         </div>
 
