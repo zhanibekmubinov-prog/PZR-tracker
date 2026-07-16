@@ -18,6 +18,11 @@ export class InventoryController {
     return this.inventory.sites();
   }
 
+  @Get('sites/:id')
+  siteDetail(@Param('id') id: string) {
+    return this.inventory.siteDetail(id);
+  }
+
   @Get('positions')
   positions() {
     return this.inventory.positions();

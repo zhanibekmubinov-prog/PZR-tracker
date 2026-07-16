@@ -71,6 +71,66 @@ export class InventoryService {
     return groups;
   }
 
+  /** Детализация объекта: номенклатура по категориям с разбивкой по локациям. */
+  async siteDetail(siteId: string) {
+    const site = await this.prisma.site.findUnique({
+      where: { id: siteId },
+      include: { district: true },
+    });
+    if (!site) throw new NotFoundException('Объект не найден');
+
+    const stock = await this.prisma.stock.findMany({
+      where: { siteId },
+      include: { position: true },
+    });
+
+    type Row = {
+      positionId: string;
+      displayName: string;
+      size: string | null;
+      thread: string | null;
+      ptype: string | null;
+      byBucket: Record<string, number>;
+      total: number;
+    };
+    const byCat = new Map<string, Map<string, Row>>();
+    for (const c of CATEGORIES) byCat.set(c, new Map());
+    let total = 0;
+
+    for (const s of stock) {
+      total += s.quantity;
+      const m = byCat.get(s.position.category)!;
+      let row = m.get(s.positionId);
+      if (!row) {
+        row = {
+          positionId: s.positionId,
+          displayName: s.position.displayName,
+          size: s.position.size,
+          thread: s.position.thread,
+          ptype: s.position.ptype,
+          byBucket: { BASE: 0, FIELD: 0, WELLHEAD: 0, INWELL: 0, SPECIAL: 0 },
+          total: 0,
+        };
+        m.set(s.positionId, row);
+      }
+      row.byBucket[s.bucket] += s.quantity;
+      row.total += s.quantity;
+    }
+
+    const categories = CATEGORIES.map((c) => {
+      const rows = [...byCat.get(c)!.values()]
+        .filter((r) => r.total > 0)
+        .sort((a, b) => a.displayName.localeCompare(b.displayName, 'ru', { numeric: true }));
+      return { category: c, total: rows.reduce((a, r) => a + r.total, 0), rows };
+    }).filter((c) => c.rows.length > 0);
+
+    return {
+      site: { id: site.id, name: site.name, type: site.type, district: site.district?.name ?? null },
+      total,
+      categories,
+    };
+  }
+
   /** Номенклатура с суммарным остатком по каждой позиции. */
   async positions() {
     const positions = await this.prisma.position.findMany({

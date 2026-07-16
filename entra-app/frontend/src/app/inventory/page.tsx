@@ -4,6 +4,7 @@ import { apiFetch } from '@/lib/apiClient';
 import { APP_NAME } from '@/authConfig';
 import MovePanel from '@/components/MovePanel';
 import JournalPanel from '@/components/JournalPanel';
+import SitesPanel from '@/components/SitesPanel';
 
 const fmt = (n: number) => (n || 0).toLocaleString('ru-RU');
 
@@ -124,27 +125,7 @@ export default function InventoryPage() {
           </>
         )}
 
-        {tab === 'sites' && (
-          <>
-            {sites.map((g) => (
-              <div className="card" key={g.id}>
-                <h3>📍 {g.name} <span className="muted" style={{ fontWeight: 400 }}>· {g.sites.length} объект(ов) · {fmt(g.total)} ед.</span></h3>
-                <table>
-                  <thead><tr><th>Объект</th><th>Тип</th><th style={{ textAlign: 'right' }}>Всего</th></tr></thead>
-                  <tbody>
-                    {g.sites.map((s: any) => (
-                      <tr key={s.id}>
-                        <td>{s.name}</td>
-                        <td className="muted">{({ BASE: 'База', FIELD: 'Месторождение', WELL: 'Скважина', OTHER: '—' } as any)[s.type]}</td>
-                        <td style={{ textAlign: 'right', fontWeight: 700 }}>{fmt(s.total)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ))}
-          </>
-        )}
+        {tab === 'sites' && <SitesPanel groups={sites} />}
 
         {tab === 'nomen' && (
           <div className="card">
