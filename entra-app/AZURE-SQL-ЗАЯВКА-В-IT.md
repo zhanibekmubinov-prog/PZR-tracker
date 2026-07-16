@@ -39,7 +39,7 @@
    - **Compute + storage:** *Basic* либо *General Purpose → Serverless* (1 vCore, авто-пауза) — для контроля затрат.
 3. **Networking:**
    - **Connectivity method:** Public endpoint.
-   - **Firewall rules:** *Add current client IP* (для исполнителя) и добавить **публичный IP разработчика** (запросить у него) — правило, напр. `allow-dev-<имя>`.
+   - **Firewall rules:** *Add current client IP* (для исполнителя) и добавить **публичный IP разработчика `188.0.128.193`** — правило, напр. `allow-dev` (start IP = end IP = `188.0.128.193`). Примечание: IP может измениться — тогда правило нужно обновить.
    - **Allow Azure services and resources to access this server:** *Yes* (если приложение позже будет работать в Azure).
    - **Encryption in transit:** оставить включённым (по умолчанию).
 4. **Additional settings:** Collation по умолчанию (`SQL_Latin1_General_CP1_CI_AS`) — подходит, т.к. текст хранится в Unicode (NVARCHAR).
@@ -58,7 +58,7 @@ LOC=westeurope                     # ближайший доступный ре�
 SERVER=sql-inventorycis-01         # должно быть глобально уникальным
 ADMINUSER=sqladmin
 ADMINPWD='<СложныйПароль_админа>'
-DEVIP='<Публичный_IP_разработчика>'
+DEVIP='188.0.128.193'              # публичный IP разработчика (может измениться со временем)
 
 az group create -n $RG -l $LOC
 
