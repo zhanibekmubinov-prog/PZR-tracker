@@ -53,11 +53,11 @@ backend). Оба — на Azure App Service (единая платформа х�
    - **Health check:** путь **`/health`**
 4. **Деплой:** через GitHub Actions / `az webapp up` / VS Code. Oryx на сборке выполнит
    `npm install` (→ `postinstall: prisma generate`) и `npm run build`.
-5. **Миграции БД** (один раз при первом деплое и при изменениях схемы):
-   - Первичная миграция создаётся командой `npm run prisma:migrate` против доступной SQL-базы
-     (с машины разработчика или из консоли App Service), затем файл миграции коммитится.
-   - В проде применяется командой `npm run prisma:deploy` (`prisma migrate deploy`).
-   - Наполнение справочников: `npm run prisma:seed`; перенос остатков: `npx ts-node prisma/import-legacy.ts`.
+5. **Миграции БД:**
+   - Первичная миграция **уже готова** в `prisma/migrations/20260716120000_init` (T-SQL для SQL Server).
+   - Применить к Azure SQL: `npm run prisma:deploy` (`prisma migrate deploy`) — с машины
+     разработчика (IP разрешён в firewall) или из консоли App Service (SSH).
+   - Затем справочники: `npm run prisma:seed`; перенос остатков: `npx ts-node prisma/import-legacy.ts`.
 
 ## Шаг 4. Frontend (Next.js) → Azure App Service
 
@@ -75,6 +75,43 @@ backend). Оба — на Azure App Service (единая платформа х�
 3. **General settings:** Startup `npm run start` (next start слушает порт из `PORT`),
    Always On = ON, HTTPS Only = ON.
 4. Деплой аналогично (Oryx: `npm install` + `npm run build`).
+
+## Создание App Service через Azure CLI (быстрый вариант)
+
+```bash
+RG=rg-inventorycis
+LOC=westeurope
+PLAN=plan-inventorycis
+BACK=inventorycis-api        # имя backend (глобально уникальное)
+FRONT=inventorycis-web       # имя frontend (глобально уникальное)
+
+az group create -n $RG -l $LOC
+az appservice plan create -g $RG -n $PLAN --sku B1 --is-linux
+
+# Backend (NestJS)
+az webapp create -g $RG -p $PLAN -n $BACK --runtime "NODE:20-lts"
+az webapp config set -g $RG -n $BACK --startup-file "npm run start" --always-on true
+az webapp update -g $RG -n $BACK --https-only true
+az webapp config set -g $RG -n $BACK --generic-configurations '{"healthCheckPath":"/health"}'
+az webapp config appsettings set -g $RG -n $BACK --settings \
+  DATABASE_URL="sqlserver://...;encrypt=true;connectionLimit=10" \
+  AZURE_TENANT_ID="..." AZURE_CLIENT_ID="..." AZURE_CLIENT_SECRET="..." \
+  ALLOWED_EMAIL_DOMAIN="cis.kz" FRONTEND_ORIGIN="https://$FRONT.azurewebsites.net"
+
+# Frontend (Next.js)
+az webapp create -g $RG -p $PLAN -n $FRONT --runtime "NODE:20-lts"
+az webapp config set -g $RG -n $FRONT --startup-file "npm run start" --always-on true
+az webapp update -g $RG -n $FRONT --https-only true
+az webapp config appsettings set -g $RG -n $FRONT --settings \
+  NEXT_PUBLIC_API_URL="https://$BACK.azurewebsites.net/api" \
+  NEXT_PUBLIC_AZURE_TENANT_ID="..." NEXT_PUBLIC_AZURE_CLIENT_ID="..." \
+  NEXT_PUBLIC_REDIRECT_URI="https://$FRONT.azurewebsites.net" \
+  NEXT_PUBLIC_ALLOWED_DOMAIN="cis.kz"
+
+# Деплой кода (из папок backend/ и frontend/):
+#   az webapp up -g $RG -n $BACK
+#   az webapp up -g $RG -n $FRONT
+```
 
 ## Проверка после деплоя
 
