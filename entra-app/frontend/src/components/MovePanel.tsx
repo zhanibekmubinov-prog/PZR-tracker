@@ -19,6 +19,7 @@ type Cell = { siteId: string; siteName: string; bucket: string; quantity: number
 export default function MovePanel({ onDone }: { onDone: () => void }) {
   const [sites, setSites] = useState<Site[]>([]);
   const [positions, setPositions] = useState<Position[]>([]);
+  const [category, setCategory] = useState('NKT');
   const [positionId, setPositionId] = useState('');
   const [stock, setStock] = useState<Cell[]>([]);
   const [fromSiteId, setFromSiteId] = useState('');
@@ -92,10 +93,7 @@ export default function MovePanel({ onDone }: { onDone: () => void }) {
   if (err) return <div className="err-box">Ошибка: {err}</div>;
 
   const CAT_ORDER = ['NKT', 'PACKER', 'AGRP'];
-  const posGroups = CAT_ORDER.map((cat) => ({
-    cat,
-    items: positions.filter((p) => p.category === cat),
-  })).filter((g) => g.items.length > 0);
+  const catPositions = positions.filter((p) => p.category === category);
   const siteOptions = sites.map((s) => (
     <option key={s.id} value={s.id}>
       {s.name}
@@ -113,21 +111,36 @@ export default function MovePanel({ onDone }: { onDone: () => void }) {
         </div>
 
         <div className="field">
-          <label>Позиция (оборудование)</label>
+          <label>Категория</label>
+          <div className="cat-tabs">
+            {CAT_ORDER.map((c) => (
+              <button
+                type="button"
+                key={c}
+                className={'cat-btn' + (category === c ? ' active' : '')}
+                onClick={() => {
+                  setCategory(c);
+                  setPositionId('');
+                }}
+              >
+                {CAT_LABEL[c]}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="field">
+          <label>Позиция — {CAT_LABEL[category]}</label>
           <select
             className="full"
             value={positionId}
             onChange={(e) => setPositionId(e.target.value)}
           >
             <option value="">— выберите позицию —</option>
-            {posGroups.map((g) => (
-              <optgroup key={g.cat} label={CAT_LABEL[g.cat]}>
-                {g.items.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.displayName}
-                  </option>
-                ))}
-              </optgroup>
+            {catPositions.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.displayName}
+              </option>
             ))}
           </select>
         </div>

@@ -157,3 +157,10 @@ textarea { min-height: 74px; resize: vertical; width: 100%; }
 .msg-err { color: var(--red); font-weight: 600; font-size: 13.5px; }
 .link-btn { background: none; border: none; color: var(--brand-2); cursor: pointer; font-size: 13px; font-weight: 600; padding: 2px 4px; }
 .link-btn:hover { text-decoration: underline; }
+
+/* Переключатель категорий (сегментированные кнопки) */
+.cat-tabs { display: inline-flex; gap: 0; border: 1px solid var(--border); border-radius: 9px; overflow: hidden; background: var(--panel); }
+.cat-btn { background: none; border: none; padding: 9px 18px; cursor: pointer; font-size: 14px; font-weight: 600; color: var(--muted); border-right: 1px solid var(--border); }
+.cat-btn:last-child { border-right: none; }
+.cat-btn:hover { background: #f7f9fc; color: var(--text); }
+.cat-btn.active { background: var(--brand-2); color: #fff; }
