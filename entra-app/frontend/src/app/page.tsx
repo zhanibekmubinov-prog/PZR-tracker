@@ -4,23 +4,30 @@ import { useRouter } from 'next/navigation';
 import { useMsal, useIsAuthenticated } from '@azure/msal-react';
 import { loginRequest, APP_NAME } from '@/authConfig';
 
-export default function LoginPage() {
+const DEV_MODE = process.env.NEXT_PUBLIC_DEV_MODE === 'true';
+
+function DevRedirect() {
+  const router = useRouter();
+  useEffect(() => {
+    router.replace('/inventory');
+  }, [router]);
+  return <div className="center muted">Загрузка приложения…</div>;
+}
+
+function LoginInner() {
   const { instance } = useMsal();
   const isAuthenticated = useIsAuthenticated();
   const router = useRouter();
 
   useEffect(() => {
-    if (isAuthenticated) router.replace('/dashboard');
+    if (isAuthenticated) router.replace('/inventory');
   }, [isAuthenticated, router]);
 
-  const signIn = () => {
-    instance.loginRedirect(loginRequest).catch((e) => console.error(e));
-  };
+  const signIn = () => instance.loginRedirect(loginRequest).catch((e) => console.error(e));
 
   return (
     <div className="login-wrap">
       <div className="login-card">
-        {/* Замените на логотип компании: положите файл public/logo.png */}
         <div className="logo-badge">CIS</div>
         <h1>{APP_NAME}</h1>
         <p className="app-desc">
@@ -38,10 +45,12 @@ export default function LoginPage() {
           </span>
           Войти через Microsoft
         </button>
-        <div className="login-foot">
-          Доступ разрешён только сотрудникам компании (домен @cis.kz).
-        </div>
+        <div className="login-foot">Доступ разрешён только сотрудникам компании (домен @cis.kz).</div>
       </div>
     </div>
   );
+}
+
+export default function HomePage() {
+  return DEV_MODE ? <DevRedirect /> : <LoginInner />;
 }

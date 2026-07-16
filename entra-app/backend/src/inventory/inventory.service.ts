@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { Bucket, Category } from '@prisma/client';
+import { Bucket, Category } from '../constants';
 import { PrismaService } from '../prisma/prisma.service';
 
 const CATEGORIES: Category[] = [Category.NKT, Category.PACKER, Category.AGRP];

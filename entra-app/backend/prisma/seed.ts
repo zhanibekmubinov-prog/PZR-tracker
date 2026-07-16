@@ -4,7 +4,8 @@
  * Идемпотентно (upsert) — можно запускать повторно.
  * Запуск:  npm run prisma:seed
  */
-import { PrismaClient, Category, SiteType } from '@prisma/client';
+import { PrismaClient } from '@prisma/client';
+import { Category, SiteType } from '../src/constants';
 
 const prisma = new PrismaClient();
 

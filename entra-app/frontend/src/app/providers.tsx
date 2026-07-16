@@ -4,9 +4,10 @@ import { PublicClientApplication } from '@azure/msal-browser';
 import { MsalProvider } from '@azure/msal-react';
 import { msalConfig } from '@/authConfig';
 
-const pca = new PublicClientApplication(msalConfig);
+const DEV_MODE = process.env.NEXT_PUBLIC_DEV_MODE === 'true';
 
-export default function Providers({ children }: { children: React.ReactNode }) {
+function MsalWrapper({ children }: { children: React.ReactNode }) {
+  const [pca] = useState(() => new PublicClientApplication(msalConfig));
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -15,14 +16,12 @@ export default function Providers({ children }: { children: React.ReactNode }) {
       try {
         await pca.initialize();
         const result = await pca.handleRedirectPromise();
-        if (result?.account) {
-          pca.setActiveAccount(result.account);
-        } else {
+        if (result?.account) pca.setActiveAccount(result.account);
+        else {
           const acc = pca.getAllAccounts()[0];
           if (acc) pca.setActiveAccount(acc);
         }
       } catch (e) {
-        // eslint-disable-next-line no-console
         console.error('MSAL init error', e);
       } finally {
         if (mounted) setReady(true);
@@ -31,8 +30,14 @@ export default function Providers({ children }: { children: React.ReactNode }) {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [pca]);
 
   if (!ready) return <div className="center muted">Загрузка…</div>;
   return <MsalProvider instance={pca}>{children}</MsalProvider>;
+}
+
+export default function Providers({ children }: { children: React.ReactNode }) {
+  // В режиме разработки MSAL не инициализируем — вход через Microsoft пропускается.
+  if (DEV_MODE) return <>{children}</>;
+  return <MsalWrapper>{children}</MsalWrapper>;
 }

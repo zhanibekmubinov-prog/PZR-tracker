@@ -1,0 +1,218 @@
+'use client';
+import { useEffect, useState } from 'react';
+import { apiFetch } from '@/lib/apiClient';
+import { APP_NAME } from '@/authConfig';
+
+const fmt = (n: number) => (n || 0).toLocaleString('ru-RU');
+
+const CAT_LABEL: Record<string, string> = { NKT: 'НКТ', PACKER: 'Пакеры', AGRP: 'АГРП' };
+const BUCKET_LABEL: Record<string, string> = {
+  BASE: 'На базе',
+  FIELD: 'На месторождении',
+  WELLHEAD: 'В устье',
+  INWELL: 'В скважине',
+  SPECIAL: 'Брак / Ремонт',
+};
+const BUCKET_COLOR: Record<string, string> = {
+  BASE: '#1a9d5a',
+  FIELD: '#e0a800',
+  WELLHEAD: '#0aa2c0',
+  INWELL: '#0d6efd',
+  SPECIAL: '#d33a3a',
+};
+const OP_LABEL: Record<string, string> = {
+  INITIAL: 'Первичный ввод',
+  IMPORT: 'Импорт Excel',
+  MOVE: 'Перемещение',
+  ADJUST: 'Корректировка',
+  INVENTORY: 'Инвентаризация',
+  REVERSAL: 'Откат',
+};
+const PALETTE = ['#0d6efd', '#e8850c', '#1a9d5a', '#8e44ad', '#0aa2c0', '#e0a800', '#d33a3a'];
+
+function Bars({ items }: { items: { label: string; value: number; color?: string }[] }) {
+  if (!items.length || items.every((i) => !i.value)) return <div className="muted">Нет данных</div>;
+  const max = Math.max(1, ...items.map((i) => i.value));
+  return (
+    <div>
+      {items.map((i, idx) => (
+        <div className="bar-row" key={idx}>
+          <div className="bar-label" title={i.label}>{i.label}</div>
+          <div className="bar-track">
+            <div className="bar-fill" style={{ width: `${(i.value / max) * 100}%`, background: i.color || '#0d6efd' }} />
+          </div>
+          <div className="bar-val">{fmt(i.value)}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export default function InventoryPage() {
+  const [tab, setTab] = useState<'dash' | 'sites' | 'nomen'>('dash');
+  const [dash, setDash] = useState<any>(null);
+  const [sites, setSites] = useState<any[]>([]);
+  const [positions, setPositions] = useState<any[]>([]);
+  const [card, setCard] = useState<any>(null);
+  const [err, setErr] = useState('');
+
+  useEffect(() => {
+    Promise.all([apiFetch('/dashboard'), apiFetch('/sites'), apiFetch('/positions')])
+      .then(([d, s, p]) => {
+        setDash(d);
+        setSites(s);
+        setPositions(p);
+      })
+      .catch((e) => setErr(e.message));
+  }, []);
+
+  const openCard = (id: string) => {
+    setCard({ loading: true });
+    apiFetch(`/positions/${id}/card`).then(setCard).catch((e) => setErr(e.message));
+  };
+
+  if (err) return <div className="content"><div className="err-box">Ошибка: {err}. Убедитесь, что backend запущен (http://localhost:4000).</div></div>;
+  if (!dash) return <div className="center muted">Загрузка данных…</div>;
+
+  return (
+    <>
+      <header className="appbar">
+        <h2>🛢️ {APP_NAME}</h2>
+        <div className="spacer" />
+        <span className="role-pill">Режим разработки</span>
+      </header>
+
+      <nav className="itabs">
+        <button className={tab === 'dash' ? 'active' : ''} onClick={() => setTab('dash')}>📊 Дашборд</button>
+        <button className={tab === 'sites' ? 'active' : ''} onClick={() => setTab('sites')}>🗺️ Объекты</button>
+        <button className={tab === 'nomen' ? 'active' : ''} onClick={() => setTab('nomen')}>📦 Номенклатура</button>
+      </nav>
+
+      <main className="content">
+        {tab === 'dash' && (
+          <>
+            <div className="cards">
+              <div className="stat accent"><div className="l">Всего оборудования</div><div className="v">{fmt(dash.total)}</div></div>
+              <div className="stat"><div className="l">Всего НКТ</div><div className="v">{fmt(dash.byCategory.NKT)}</div></div>
+              <div className="stat"><div className="l">Всего пакеров</div><div className="v">{fmt(dash.byCategory.PACKER)}</div></div>
+              <div className="stat"><div className="l">Всего АГРП</div><div className="v">{fmt(dash.byCategory.AGRP)}</div></div>
+              <div className="stat"><div className="l">🟢 На базе</div><div className="v">{fmt(dash.byBucket.BASE)}</div></div>
+              <div className="stat"><div className="l">🟡 На месторождении</div><div className="v">{fmt(dash.byBucket.FIELD)}</div></div>
+              <div className="stat"><div className="l">🔵 В устье</div><div className="v">{fmt(dash.byBucket.WELLHEAD)}</div></div>
+              <div className="stat"><div className="l">🔵 В скважине</div><div className="v">{fmt(dash.byBucket.INWELL)}</div></div>
+              <div className="stat red"><div className="l">🔴 Брак (НКТ)</div><div className="v">{fmt(dash.defectNkt)}</div></div>
+              <div className="stat amber"><div className="l">🟠 Ремонт (пакеры)</div><div className="v">{fmt(dash.repairPackers)}</div></div>
+              <div className="stat amber"><div className="l">🟠 Ремонт (АГРП)</div><div className="v">{fmt(dash.repairAgrp)}</div></div>
+            </div>
+
+            <div className="card">
+              <h3>📍 Распределение по районам</h3>
+              <Bars items={dash.byDistrict.map((d: any, i: number) => ({ label: d.district, value: d.quantity, color: PALETTE[i % PALETTE.length] }))} />
+            </div>
+            <div className="card">
+              <h3>🚩 Распределение по местонахождению</h3>
+              <Bars items={Object.keys(BUCKET_LABEL).map((k) => ({ label: BUCKET_LABEL[k], value: dash.byBucket[k], color: BUCKET_COLOR[k] }))} />
+            </div>
+          </>
+        )}
+
+        {tab === 'sites' && (
+          <>
+            {sites.map((g) => (
+              <div className="card" key={g.id}>
+                <h3>📍 {g.name} <span className="muted" style={{ fontWeight: 400 }}>· {g.sites.length} объект(ов) · {fmt(g.total)} ед.</span></h3>
+                <table>
+                  <thead><tr><th>Объект</th><th>Тип</th><th style={{ textAlign: 'right' }}>Всего</th></tr></thead>
+                  <tbody>
+                    {g.sites.map((s: any) => (
+                      <tr key={s.id}>
+                        <td>{s.name}</td>
+                        <td className="muted">{({ BASE: 'База', FIELD: 'Месторождение', WELL: 'Скважина', OTHER: '—' } as any)[s.type]}</td>
+                        <td style={{ textAlign: 'right', fontWeight: 700 }}>{fmt(s.total)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ))}
+          </>
+        )}
+
+        {tab === 'nomen' && (
+          <div className="card">
+            <h3>📦 Номенклатура — нажмите позицию для карточки</h3>
+            <table>
+              <thead><tr><th>Категория</th><th>Позиция</th><th style={{ textAlign: 'right' }}>Всего</th></tr></thead>
+              <tbody>
+                {positions.filter((p) => p.total > 0).map((p) => (
+                  <tr key={p.id} style={{ cursor: 'pointer' }} onClick={() => openCard(p.id)}>
+                    <td className="muted">{CAT_LABEL[p.category]}</td>
+                    <td style={{ fontWeight: 600, color: 'var(--brand-2)' }}>{p.displayName}</td>
+                    <td style={{ textAlign: 'right', fontWeight: 700 }}>{fmt(p.total)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </main>
+
+      {card && (
+        <div className="imodal-bg" onClick={() => setCard(null)}>
+          <div className="imodal" onClick={(e) => e.stopPropagation()}>
+            {card.loading ? (
+              <div style={{ padding: 30 }} className="muted">Загрузка карточки…</div>
+            ) : (
+              <>
+                <div className="imodal-head">
+                  <div>
+                    <div className="muted" style={{ fontSize: 12.5 }}>{CAT_LABEL[card.position.category]}</div>
+                    <h3 style={{ margin: '2px 0' }}>{card.position.displayName}</h3>
+                  </div>
+                  <button className="btn light" style={{ background: '#eee', color: '#333' }} onClick={() => setCard(null)}>✕</button>
+                </div>
+                <div className="imodal-body">
+                  <div className="big-total">Всего: <b>{fmt(card.total)}</b> шт</div>
+
+                  <h4>По местонахождению</h4>
+                  {Object.keys(BUCKET_LABEL).map((k) => (
+                    <div className="brk-row" key={k}>
+                      <span><span className="idot" style={{ background: BUCKET_COLOR[k] }} />{BUCKET_LABEL[k]}</span>
+                      <b>{fmt(card.byBucket[k])}</b>
+                    </div>
+                  ))}
+
+                  <h4 style={{ marginTop: 16 }}>По объектам</h4>
+                  {card.bySite.length ? card.bySite.map((s: any, i: number) => (
+                    <div className="brk-row" key={i}>
+                      <span>{s.site} <span className="muted">· {s.district}</span></span>
+                      <b>{fmt(s.quantity)}</b>
+                    </div>
+                  )) : <div className="muted">Нет остатков</div>}
+
+                  <h4 style={{ marginTop: 16 }}>История ({card.history.length})</h4>
+                  <div className="table-wrap">
+                    <table>
+                      <thead><tr><th>Дата</th><th>Операция</th><th>Откуда → Куда</th><th style={{ textAlign: 'right' }}>Кол-во</th></tr></thead>
+                      <tbody>
+                        {card.history.map((h: any) => (
+                          <tr key={h.id}>
+                            <td className="muted">{new Date(h.createdAt).toLocaleString('ru-RU')}</td>
+                            <td>{OP_LABEL[h.type] || h.type}</td>
+                            <td className="muted">{h.from ? h.from + ' → ' : ''}{h.to || ''}</td>
+                            <td style={{ textAlign: 'right', fontWeight: 700 }}>{fmt(h.quantity)}</td>
+                          </tr>
+                        ))}
+                        {card.history.length === 0 && <tr><td colSpan={4} className="muted" style={{ textAlign: 'center', padding: 16 }}>Нет операций</td></tr>}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

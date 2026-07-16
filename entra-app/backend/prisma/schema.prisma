@@ -1,9 +1,12 @@
 // ============================================================================
-//  Схема базы данных InventoryCIS (PostgreSQL + Prisma)
-//  Поддерживает: учёт по районам/объектам, остатки по местонахождению,
-//  неизменяемый журнал операций (история + откат), Excel-импорт с отчётом,
-//  режим инвентаризации с актом расхождений, роли, журнал входов,
-//  а также готовность к поштучному (серийному) учёту.
+//  Схема базы данных InventoryCIS — Microsoft Azure SQL Database (SQL Server).
+//  Провайдер Prisma: sqlserver (T-SQL). PostgreSQL не используется.
+//
+//  Особенности SQL Server, учтённые в схеме:
+//   - нет нативных enum -> перечисления хранятся как строки (см. src/constants.ts);
+//   - нет типа Json -> ImportRow.raw хранится строкой (NVARCHAR(MAX));
+//   - длина ключевых/уникальных/индексируемых строк ограничена (<900 байт);
+//   - внешние ключи заданы с NoAction, чтобы избежать конфликтов каскадных путей.
 // ============================================================================
 
 generator client {
@@ -11,96 +14,34 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "sqlserver"
   url      = env("DATABASE_URL")
 }
 
-// ------------------------------- Перечисления -------------------------------
-
-enum Role {
-  ADMINISTRATOR
-  OPERATOR
-  VIEWER
-}
-
-enum Category {
-  NKT // НКТ
-  PACKER // Пакеры
-  AGRP // АГРП
-}
-
-// Местонахождение внутри объекта.
-// SPECIAL = Брак (для НКТ) / Требует ремонта (для пакеров и АГРП).
-enum Bucket {
-  BASE // База
-  FIELD // На месторождении
-  WELLHEAD // Устье
-  INWELL // В скважине
-  SPECIAL // Брак / Ремонт
-}
-
-enum SiteType {
-  BASE // База / склад
-  FIELD // Месторождение
-  WELL // Скважина
-  OTHER
-}
-
-enum OperationType {
-  INITIAL // первичный ввод
-  IMPORT // загрузка из Excel
-  MOVE // перемещение между локациями
-  ADJUST // ручная корректировка
-  INVENTORY // корректировка по итогам инвентаризации
-  REVERSAL // откат другой операции
-}
-
-enum ImportStatus {
-  PENDING // загружен, ожидает подтверждения (показан отчёт)
-  APPLIED // применён к базе
-  CANCELLED // отменён
-}
-
-enum ImportRowAction {
-  NEW // новая запись
-  UPDATE // будет обновлена
-  UNCHANGED // без изменений
-  ERROR // ошибка в строке
-}
-
-enum InventoryStatus {
-  OPEN // идёт подсчёт
-  COMPLETED // подсчёт завершён, сформирован акт расхождений
-  APPROVED // расхождения подтверждены и применены к базе
-  CANCELLED
-}
-
-// ------------------------------- Пользователи -------------------------------
-
 model User {
-  id          String    @id @default(cuid())
-  oid         String    @unique // Entra ID Object ID
-  email       String    @unique
+  id          String    @id @default(cuid()) @db.NVarChar(30)
+  oid         String    @unique @db.NVarChar(64)
+  email       String    @unique @db.NVarChar(320)
   name        String
   jobTitle    String?
   department  String?
-  photoBase64 String?
-  role        Role      @default(VIEWER)
-  status      String    @default("active") // active | disabled
+  photoBase64 String?   @db.NVarChar(Max)
+  role        String    @default("VIEWER") @db.NVarChar(30)
+  status      String    @default("active") @db.NVarChar(30)
   lastLoginAt DateTime?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
-  logins            LoginLog[]
-  operations        Operation[]
+  logins             LoginLog[]
+  operations         Operation[]
   startedInventories InventorySession[] @relation("InventoryStartedBy")
 }
 
 model LoginLog {
-  id        String   @id @default(cuid())
-  user      User?    @relation(fields: [userId], references: [id])
-  userId    String?
-  email     String
+  id        String   @id @default(cuid()) @db.NVarChar(30)
+  user      User?    @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  userId    String?  @db.NVarChar(30)
+  email     String   @db.NVarChar(320)
   success   Boolean
   reason    String?
   ip        String?
@@ -112,22 +53,19 @@ model LoginLog {
   @@index([createdAt])
 }
 
-// --------------------------- Справочники / структура ------------------------
-
 model District {
-  id        String   @id @default(cuid())
-  name      String   @unique
+  id        String   @id @default(cuid()) @db.NVarChar(30)
+  name      String   @unique @db.NVarChar(300)
   createdAt DateTime @default(now())
   sites     Site[]
 }
 
-// Объект учёта: база, месторождение или скважина.
 model Site {
-  id         String    @id @default(cuid())
-  name       String    @unique
-  type       SiteType  @default(FIELD)
-  districtId String?
-  district   District? @relation(fields: [districtId], references: [id])
+  id         String    @id @default(cuid()) @db.NVarChar(30)
+  name       String    @unique @db.NVarChar(300)
+  type       String    @default("FIELD") @db.NVarChar(30)
+  districtId String?   @db.NVarChar(30)
+  district   District? @relation(fields: [districtId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
 
@@ -139,16 +77,14 @@ model Site {
   @@index([districtId])
 }
 
-// Позиция номенклатуры (типоразмер). Уникальна по code.
-// Примеры code: "NKT|89|TMK", "PACKER|114|ПРО-ШМ", "AGRP||65×70".
 model Position {
-  id          String   @id @default(cuid())
-  category    Category
-  code        String   @unique // натуральный ключ (для сопоставления при импорте)
+  id          String   @id @default(cuid()) @db.NVarChar(30)
+  category    String   @db.NVarChar(30)
+  code        String   @unique @db.NVarChar(200)
   displayName String
-  size        String? // 89 / 73 / 60 / 114 (мм)
-  thread      String? // TMK / VAM / EUE / NUE / NEW VAM (для НКТ)
-  ptype       String? // ПРО-ЯМО / ПРО-ШМ; 65×70 / 80×105 (тип пакера/АГРП)
+  size        String?
+  thread      String?
+  ptype       String?
   active      Boolean  @default(true)
   createdAt   DateTime @default(now())
 
@@ -160,16 +96,13 @@ model Position {
   @@index([category])
 }
 
-// ------------------------------- Остатки (баланс) ---------------------------
-
-// Текущий остаток: объект × позиция × местонахождение.
 model Stock {
-  id         String   @id @default(cuid())
-  siteId     String
-  site       Site     @relation(fields: [siteId], references: [id])
-  positionId String
-  position   Position @relation(fields: [positionId], references: [id])
-  bucket     Bucket
+  id         String   @id @default(cuid()) @db.NVarChar(30)
+  siteId     String   @db.NVarChar(30)
+  site       Site     @relation(fields: [siteId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  positionId String   @db.NVarChar(30)
+  position   Position @relation(fields: [positionId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  bucket     String   @db.NVarChar(20)
   quantity   Int      @default(0)
   updatedAt  DateTime @updatedAt
 
@@ -178,39 +111,32 @@ model Stock {
   @@index([siteId])
 }
 
-// ------------------- Журнал операций (неизменяемый ledger) ------------------
-
-// Любое изменение остатков создаёт запись. История карточки оборудования =
-// операции по позиции. Откат = операция REVERSAL, связанная с исходной.
 model Operation {
-  id         String        @id @default(cuid())
-  type       OperationType
-  positionId String
-  position   Position      @relation(fields: [positionId], references: [id])
+  id         String @id @default(cuid()) @db.NVarChar(30)
+  type       String @db.NVarChar(20)
+  positionId String @db.NVarChar(30)
+  position   Position @relation(fields: [positionId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
-  fromSiteId String?
-  fromSite   Site?   @relation("OpFromSite", fields: [fromSiteId], references: [id])
-  fromBucket Bucket?
-  toSiteId   String?
-  toSite     Site?   @relation("OpToSite", fields: [toSiteId], references: [id])
-  toBucket   Bucket?
+  fromSiteId String? @db.NVarChar(30)
+  fromSite   Site?   @relation("OpFromSite", fields: [fromSiteId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  fromBucket String? @db.NVarChar(20)
+  toSiteId   String? @db.NVarChar(30)
+  toSite     Site?   @relation("OpToSite", fields: [toSiteId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  toBucket   String? @db.NVarChar(20)
 
   quantity  Int
   comment   String?
-  userId    String?
-  user      User?   @relation(fields: [userId], references: [id])
-  userEmail String // снимок, чтобы история сохранялась даже при удалении пользователя
+  userId    String? @db.NVarChar(30)
+  user      User?   @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  userEmail String  @db.NVarChar(320)
 
-  // Связь с источником изменения
-  importBatchId String?
-  importBatch   ImportBatch?      @relation(fields: [importBatchId], references: [id])
-  sessionId     String?
-  session       InventorySession? @relation(fields: [sessionId], references: [id])
+  importBatchId String?      @db.NVarChar(30)
+  importBatch   ImportBatch? @relation(fields: [importBatchId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  sessionId     String?      @db.NVarChar(30)
+  session       InventorySession? @relation(fields: [sessionId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
-  // Откат: REVERSAL-операция ссылается на исходную (1:1)
-  reversalOfId String?     @unique
-  reversalOf   Operation?  @relation("Reversal", fields: [reversalOfId], references: [id])
-  reversedBy   Operation?  @relation("Reversal")
+  // Откат: ссылка на исходную операцию (без связи, чтобы не плодить каскадные пути SQL Server)
+  reversalOfId String? @db.NVarChar(30)
 
   createdAt DateTime @default(now())
 
@@ -219,18 +145,16 @@ model Operation {
   @@index([type])
 }
 
-// ------------------------------- Импорт из Excel ----------------------------
-
 model ImportBatch {
-  id             String       @id @default(cuid())
-  userEmail      String
+  id             String    @id @default(cuid()) @db.NVarChar(30)
+  userEmail      String    @db.NVarChar(320)
   filename       String?
-  status         ImportStatus @default(PENDING)
-  countNew       Int          @default(0)
-  countUpdate    Int          @default(0)
-  countUnchanged Int          @default(0)
-  countError     Int          @default(0)
-  createdAt      DateTime     @default(now())
+  status         String    @default("PENDING") @db.NVarChar(20)
+  countNew       Int       @default(0)
+  countUpdate    Int       @default(0)
+  countUnchanged Int       @default(0)
+  countError     Int       @default(0)
+  createdAt      DateTime  @default(now())
   appliedAt      DateTime?
 
   rows       ImportRow[]
@@ -238,36 +162,34 @@ model ImportBatch {
 }
 
 model ImportRow {
-  id           String          @id @default(cuid())
-  batchId      String
-  batch        ImportBatch     @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  id           String      @id @default(cuid()) @db.NVarChar(30)
+  batchId      String      @db.NVarChar(30)
+  batch        ImportBatch @relation(fields: [batchId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   rowNumber    Int
-  raw          Json // исходная строка Excel
-  action       ImportRowAction
-  message      String? // текст ошибки / примечание
+  raw          String      @db.NVarChar(Max)
+  action       String      @db.NVarChar(20)
+  message      String?
   siteName     String?
   positionCode String?
-  bucket       Bucket?
+  bucket       String?     @db.NVarChar(20)
   quantity     Int?
 
   @@index([batchId])
 }
 
-// ------------------------------- Инвентаризация -----------------------------
-
 model InventorySession {
-  id             String          @id @default(cuid())
-  siteId         String
-  site           Site            @relation(fields: [siteId], references: [id])
-  status         InventoryStatus @default(OPEN)
-  startedById    String?
-  startedBy      User?           @relation("InventoryStartedBy", fields: [startedById], references: [id])
-  startedByEmail String
-  approvedByEmail String?
-  note           String?
-  createdAt      DateTime        @default(now())
-  completedAt    DateTime?
-  approvedAt     DateTime?
+  id              String    @id @default(cuid()) @db.NVarChar(30)
+  siteId          String    @db.NVarChar(30)
+  site            Site      @relation(fields: [siteId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  status          String    @default("OPEN") @db.NVarChar(20)
+  startedById     String?   @db.NVarChar(30)
+  startedBy       User?     @relation("InventoryStartedBy", fields: [startedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  startedByEmail  String    @db.NVarChar(320)
+  approvedByEmail String?   @db.NVarChar(320)
+  note            String?
+  createdAt       DateTime  @default(now())
+  completedAt     DateTime?
+  approvedAt      DateTime?
 
   lines      InventoryLine[]
   operations Operation[]
@@ -276,42 +198,35 @@ model InventorySession {
 }
 
 model InventoryLine {
-  id          String   @id @default(cuid())
-  sessionId   String
-  session     InventorySession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  positionId  String
-  position    Position @relation(fields: [positionId], references: [id])
-  bucket      Bucket
-  expectedQty Int // по базе на момент начала (план)
-  actualQty   Int? // фактически посчитано
-  // Разница = actualQty - expectedQty (вычисляется в приложении)
+  id          String           @id @default(cuid()) @db.NVarChar(30)
+  sessionId   String           @db.NVarChar(30)
+  session     InventorySession @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  positionId  String           @db.NVarChar(30)
+  position    Position         @relation(fields: [positionId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  bucket      String           @db.NVarChar(20)
+  expectedQty Int
+  actualQty   Int?
 
   @@unique([sessionId, positionId, bucket])
   @@index([sessionId])
 }
 
-// ---------------- Готовность к поштучному (серийному) учёту -----------------
-// Пока не используется в логике — заложено на будущее (учёт по серийным номерам).
-
 model SerialUnit {
-  id         String   @id @default(cuid())
-  serial     String   @unique
-  positionId String
-  position   Position @relation(fields: [positionId], references: [id])
-  siteId     String?
-  bucket     Bucket?
-  status     String   @default("in_stock")
+  id         String   @id @default(cuid()) @db.NVarChar(30)
+  serial     String   @unique @db.NVarChar(100)
+  positionId String   @db.NVarChar(30)
+  position   Position @relation(fields: [positionId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  siteId     String?  @db.NVarChar(30)
+  bucket     String?  @db.NVarChar(20)
+  status     String   @default("in_stock") @db.NVarChar(30)
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
   @@index([positionId])
 }
 
-// ------------------------------- Настройки ----------------------------------
-
-// Пороги уведомлений и прочие параметры (ключ-значение).
 model AppSetting {
-  key       String   @id
+  key       String   @id @db.NVarChar(200)
   value     String
   updatedAt DateTime @updatedAt
 }

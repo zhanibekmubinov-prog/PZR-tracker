@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { Role } from '@prisma/client';
+import { Role } from '../constants';
 import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()

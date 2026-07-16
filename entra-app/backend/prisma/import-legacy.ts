@@ -7,7 +7,8 @@
  *   npx ts-node prisma/import-legacy.ts [путь_к_json]
  * По умолчанию берётся ../../стартовые-данные.json (корень репозитория).
  */
-import { PrismaClient, Bucket, OperationType, Category } from '@prisma/client';
+import { PrismaClient } from '@prisma/client';
+import { Bucket, OperationType, Category } from '../src/constants';
 import * as fs from 'fs';
 import * as path from 'path';
 
