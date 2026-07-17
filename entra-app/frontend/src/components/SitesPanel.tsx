@@ -18,6 +18,17 @@ const BUCKET_COLS = [
   { key: 'SPECIAL', label: 'Брак/Рем.' },
 ];
 
+// Показываем только локации, осмысленные для типа объекта.
+const COLS_BY_TYPE: Record<string, string[]> = {
+  BASE: ['BASE', 'SPECIAL'],
+  WELL: ['WELLHEAD', 'INWELL', 'SPECIAL'],
+  FIELD: ['FIELD', 'SPECIAL'],
+};
+const colsFor = (type: string) => {
+  const keys = COLS_BY_TYPE[type] || ['BASE', 'FIELD', 'WELLHEAD', 'INWELL', 'SPECIAL'];
+  return BUCKET_COLS.filter((b) => keys.includes(b.key));
+};
+
 type TransferState = {
   siteId: string;
   siteName: string;
@@ -104,6 +115,7 @@ export default function SitesPanel({ groups, onChanged }: { groups: any[]; onCha
                 const open = openId === s.id;
                 const detail = details[s.id];
                 const isWell = s.type === 'WELL';
+                const cols = colsFor(s.type);
                 return (
                   <Fragment key={s.id}>
                     <tr style={{ cursor: 'pointer' }} onClick={() => toggle(s.id)}>
@@ -136,7 +148,7 @@ export default function SitesPanel({ groups, onChanged }: { groups: any[]; onCha
                                     <thead>
                                       <tr>
                                         <th>Тип / размер</th>
-                                        {BUCKET_COLS.map((b) => (
+                                        {cols.map((b) => (
                                           <th key={b.key} style={{ textAlign: 'right' }}>{b.label}</th>
                                         ))}
                                         <th style={{ textAlign: 'right' }}>Всего</th>
@@ -147,7 +159,7 @@ export default function SitesPanel({ groups, onChanged }: { groups: any[]; onCha
                                       {c.rows.map((r: any) => (
                                         <tr key={r.positionId}>
                                           <td style={{ fontWeight: 600 }}>{r.displayName}</td>
-                                          {BUCKET_COLS.map((b) => (
+                                          {cols.map((b) => (
                                             <td
                                               key={b.key}
                                               style={{
