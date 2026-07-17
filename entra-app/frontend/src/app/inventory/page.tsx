@@ -5,6 +5,7 @@ import { APP_NAME } from '@/authConfig';
 import MovePanel from '@/components/MovePanel';
 import JournalPanel from '@/components/JournalPanel';
 import SitesPanel from '@/components/SitesPanel';
+import SettingsPanel from '@/components/SettingsPanel';
 
 const fmt = (n: number) => (n || 0).toLocaleString('ru-RU');
 
@@ -110,7 +111,7 @@ function Donut({ items }: { items: { label: string; value: number; color: string
 }
 
 export default function InventoryPage() {
-  const [tab, setTab] = useState<'dash' | 'sites' | 'nomen' | 'move' | 'journal'>('dash');
+  const [tab, setTab] = useState<'dash' | 'sites' | 'nomen' | 'move' | 'journal' | 'settings'>('dash');
   const [dash, setDash] = useState<any>(null);
   const [sites, setSites] = useState<any[]>([]);
   const [positions, setPositions] = useState<any[]>([]);
@@ -154,11 +155,27 @@ export default function InventoryPage() {
         <button className={tab === 'nomen' ? 'active' : ''} onClick={() => setTab('nomen')}>📦 Номенклатура</button>
         <button className={tab === 'move' ? 'active' : ''} onClick={() => setTab('move')}>🔄 Перемещение</button>
         <button className={tab === 'journal' ? 'active' : ''} onClick={() => setTab('journal')}>📒 Журнал</button>
+        <button className={tab === 'settings' ? 'active' : ''} onClick={() => setTab('settings')}>⚙️ Настройки</button>
       </nav>
 
       <main className="content">
         {tab === 'dash' && (
           <>
+            {dash.alerts?.length > 0 && (
+              <div className="card" style={{ borderLeft: '4px solid var(--red)' }}>
+                <h3 style={{ color: 'var(--red)', margin: 0 }}>🔔 Предупреждения ({dash.alerts.length})</h3>
+                <div style={{ marginTop: 8 }}>
+                  {dash.alerts.map((a: any, i: number) => (
+                    <div
+                      key={i}
+                      style={{ fontWeight: 600, padding: '4px 0', color: a.level === 'red' ? 'var(--red)' : '#b6820b' }}
+                    >
+                      ⚠️ {a.text}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
             <div className="cards">
               <div className="stat accent"><div className="l">Всего оборудования</div><div className="v">{fmt(dash.total)}</div></div>
               <div className="stat"><div className="l">Всего НКТ</div><div className="v">{fmt(dash.byCategory.NKT)}</div></div>
@@ -218,6 +235,8 @@ export default function InventoryPage() {
         {tab === 'move' && <MovePanel onDone={reload} />}
 
         {tab === 'journal' && <JournalPanel canReverse onDone={reload} />}
+
+        {tab === 'settings' && <SettingsPanel onDone={reload} />}
       </main>
 
       {card && (

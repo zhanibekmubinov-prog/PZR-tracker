@@ -30,6 +30,35 @@ export class InventoryService {
       districtMap.set(dName, (districtMap.get(dName) || 0) + s.quantity);
     }
 
+    // Пороги уведомлений из настроек + расчёт предупреждений.
+    const settingRows = await this.prisma.appSetting.findMany({
+      where: {
+        key: { in: ['threshold.defectNkt', 'threshold.repairPackers', 'threshold.repairAgrp'] },
+      },
+    });
+    const s = new Map(settingRows.map((r) => [r.key, Number(r.value) || 0]));
+    const thresholds = {
+      defectNkt: s.get('threshold.defectNkt') ?? 50,
+      repairPackers: s.get('threshold.repairPackers') ?? 20,
+      repairAgrp: s.get('threshold.repairAgrp') ?? 10,
+    };
+    const alerts: { level: 'red' | 'amber'; text: string }[] = [];
+    if (specialByCategory.NKT > thresholds.defectNkt)
+      alerts.push({
+        level: 'red',
+        text: `Бракованных труб (НКТ): ${specialByCategory.NKT} — превышен лимит ${thresholds.defectNkt}`,
+      });
+    if (specialByCategory.PACKER > thresholds.repairPackers)
+      alerts.push({
+        level: 'amber',
+        text: `Пакеров на ремонте: ${specialByCategory.PACKER} — превышен лимит ${thresholds.repairPackers}`,
+      });
+    if (specialByCategory.AGRP > thresholds.repairAgrp)
+      alerts.push({
+        level: 'amber',
+        text: `АГРП на ремонте: ${specialByCategory.AGRP} — превышен лимит ${thresholds.repairAgrp}`,
+      });
+
     return {
       total,
       byCategory,
@@ -37,6 +66,8 @@ export class InventoryService {
       defectNkt: specialByCategory.NKT, // брак НКТ
       repairPackers: specialByCategory.PACKER, // пакеры на ремонте
       repairAgrp: specialByCategory.AGRP, // АГРП на ремонте
+      thresholds,
+      alerts,
       byDistrict: [...districtMap.entries()]
         .map(([district, quantity]) => ({ district, quantity }))
         .sort((a, b) => b.quantity - a.quantity),
