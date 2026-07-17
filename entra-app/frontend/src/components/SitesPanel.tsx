@@ -10,24 +10,21 @@ const SITE_TYPE: Record<string, string> = {
   WELL: 'Скважина',
   OTHER: '—',
 };
-const BUCKET_COLS = [
-  { key: 'BASE', label: 'База' },
-  { key: 'FIELD', label: 'Месторожд.' },
-  { key: 'WELLHEAD', label: 'Устье' },
-  { key: 'INWELL', label: 'В скважине' },
-  { key: 'SPECIAL', label: 'Брак/Рем.' },
-];
-
-// Показываем только локации, осмысленные для типа объекта.
+const BUCKET_META: Record<string, { label: string; color: string }> = {
+  BASE: { label: 'База', color: '#1a9d5a' },
+  FIELD: { label: 'Месторожд.', color: '#e0a800' },
+  WELLHEAD: { label: 'Устье', color: '#0aa2c0' },
+  INWELL: { label: 'В скважине', color: '#0d6efd' },
+  SPECIAL: { label: 'Брак/Рем.', color: '#d33a3a' },
+};
+// Локации, осмысленные для типа объекта.
 const COLS_BY_TYPE: Record<string, string[]> = {
   BASE: ['BASE', 'SPECIAL'],
   WELL: ['WELLHEAD', 'INWELL', 'SPECIAL'],
   FIELD: ['FIELD', 'SPECIAL'],
 };
-const colsFor = (type: string) => {
-  const keys = COLS_BY_TYPE[type] || ['BASE', 'FIELD', 'WELLHEAD', 'INWELL', 'SPECIAL'];
-  return BUCKET_COLS.filter((b) => keys.includes(b.key));
-};
+const colsFor = (type: string) =>
+  COLS_BY_TYPE[type] || ['BASE', 'FIELD', 'WELLHEAD', 'INWELL', 'SPECIAL'];
 
 type TransferState = {
   siteId: string;
@@ -101,129 +98,103 @@ export default function SitesPanel({ groups, onChanged }: { groups: any[]; onCha
               · {g.sites.length} объект(ов) · {fmt(g.total)} ед.
             </span>
           </h3>
-          <table>
-            <thead>
-              <tr>
-                <th>Объект</th>
-                <th>Тип</th>
-                <th style={{ textAlign: 'right' }}>Всего</th>
-                <th style={{ width: 40 }}></th>
-              </tr>
-            </thead>
-            <tbody>
-              {g.sites.map((s: any) => {
-                const open = openId === s.id;
-                const detail = details[s.id];
-                const isWell = s.type === 'WELL';
-                const cols = colsFor(s.type);
-                return (
-                  <Fragment key={s.id}>
-                    <tr style={{ cursor: 'pointer' }} onClick={() => toggle(s.id)}>
-                      <td style={{ fontWeight: 600 }}>{s.name}</td>
-                      <td className="muted">{SITE_TYPE[s.type] || s.type}</td>
-                      <td style={{ textAlign: 'right', fontWeight: 700 }}>{fmt(s.total)}</td>
-                      <td className="muted" style={{ textAlign: 'center' }}>{open ? '▲' : '▼'}</td>
-                    </tr>
-                    {open && (
-                      <tr>
-                        <td colSpan={4} style={{ background: '#f7f9fc', padding: '10px 14px' }}>
-                          {loadingId === s.id && <div className="muted">Загрузка…</div>}
-                          {detail && detail.categories.length === 0 && (
-                            <div className="muted">На объекте нет оборудования.</div>
-                          )}
-                          {isWell && detail && detail.categories.length > 0 && (
-                            <div className="muted" style={{ marginBottom: 8, fontSize: 12.5 }}>
-                              Скважина: кнопками ⬇/⬆ выполняется спуск (устье → в скважине) и подъём.
+          <div className="site-list">
+            {g.sites.map((s: any) => {
+              const open = openId === s.id;
+              const detail = details[s.id];
+              const isWell = s.type === 'WELL';
+              const cols = colsFor(s.type);
+              return (
+                <Fragment key={s.id}>
+                  <button className="site-row" onClick={() => toggle(s.id)}>
+                    <div className="site-row-main">
+                      <div className="site-name">{s.name}</div>
+                      <div className="site-type">{SITE_TYPE[s.type] || s.type}</div>
+                    </div>
+                    <div className="site-total">{fmt(s.total)}</div>
+                    <div className="site-chev">{open ? '▲' : '▼'}</div>
+                  </button>
+
+                  {open && (
+                    <div className="site-detail">
+                      {loadingId === s.id && <div className="muted">Загрузка…</div>}
+                      {detail && detail.categories.length === 0 && (
+                        <div className="muted">На объекте нет оборудования.</div>
+                      )}
+                      {isWell && detail && detail.categories.length > 0 && (
+                        <div className="muted" style={{ fontSize: 12.5, marginBottom: 8 }}>
+                          Кнопки ⬇ / ⬆ — спуск в скважину и подъём.
+                        </div>
+                      )}
+                      {detail &&
+                        detail.categories.map((c: any) => (
+                          <div className="cat-block" key={c.category}>
+                            <div className="cat-title">
+                              {CAT_LABEL[c.category]}{' '}
+                              <span className="muted" style={{ fontWeight: 400 }}>· {fmt(c.total)} ед.</span>
                             </div>
-                          )}
-                          {detail &&
-                            detail.categories.map((c: any) => (
-                              <div key={c.category} style={{ marginBottom: 14 }}>
-                                <div style={{ fontWeight: 700, margin: '6px 0' }}>
-                                  {CAT_LABEL[c.category]}{' '}
-                                  <span className="muted" style={{ fontWeight: 400 }}>· {fmt(c.total)} ед.</span>
+                            {c.rows.map((r: any) => (
+                              <div className="pos-block" key={r.positionId}>
+                                <div className="pos-head">
+                                  <span className="pos-name">{r.displayName}</span>
+                                  <span className="pos-total">{fmt(r.total)}</span>
                                 </div>
-                                <div style={{ overflowX: 'auto' }}>
-                                  <table>
-                                    <thead>
-                                      <tr>
-                                        <th>Тип / размер</th>
-                                        {cols.map((b) => (
-                                          <th key={b.key} style={{ textAlign: 'right' }}>{b.label}</th>
-                                        ))}
-                                        <th style={{ textAlign: 'right' }}>Всего</th>
-                                        {isWell && <th style={{ textAlign: 'center' }}>Спуск/Подъём</th>}
-                                      </tr>
-                                    </thead>
-                                    <tbody>
-                                      {c.rows.map((r: any) => (
-                                        <tr key={r.positionId}>
-                                          <td style={{ fontWeight: 600 }}>{r.displayName}</td>
-                                          {cols.map((b) => (
-                                            <td
-                                              key={b.key}
-                                              style={{
-                                                textAlign: 'right',
-                                                color: b.key === 'SPECIAL' && r.byBucket[b.key] ? 'var(--red)' : undefined,
-                                              }}
-                                            >
-                                              {r.byBucket[b.key] ? fmt(r.byBucket[b.key]) : '—'}
-                                            </td>
-                                          ))}
-                                          <td style={{ textAlign: 'right', fontWeight: 700 }}>{fmt(r.total)}</td>
-                                          {isWell && (
-                                            <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
-                                              <button
-                                                className="link-btn"
-                                                disabled={!r.byBucket.WELLHEAD}
-                                                title="Спуск в скважину (устье → в скважине)"
-                                                onClick={() =>
-                                                  setTransfer({
-                                                    siteId: s.id,
-                                                    siteName: s.name,
-                                                    positionId: r.positionId,
-                                                    displayName: r.displayName,
-                                                    direction: 'in',
-                                                    max: r.byBucket.WELLHEAD,
-                                                  })
-                                                }
-                                              >
-                                                ⬇
-                                              </button>{' '}
-                                              <button
-                                                className="link-btn"
-                                                disabled={!r.byBucket.INWELL}
-                                                title="Подъём из скважины (в скважине → устье)"
-                                                onClick={() =>
-                                                  setTransfer({
-                                                    siteId: s.id,
-                                                    siteName: s.name,
-                                                    positionId: r.positionId,
-                                                    displayName: r.displayName,
-                                                    direction: 'out',
-                                                    max: r.byBucket.INWELL,
-                                                  })
-                                                }
-                                              >
-                                                ⬆
-                                              </button>
-                                            </td>
-                                          )}
-                                        </tr>
-                                      ))}
-                                    </tbody>
-                                  </table>
+                                <div className="pos-chips">
+                                  {cols
+                                    .filter((k) => r.byBucket[k])
+                                    .map((k) => (
+                                      <span className="chip" key={k}>
+                                        <span className="chip-dot" style={{ background: BUCKET_META[k].color }} />
+                                        {BUCKET_META[k].label}: <b>{fmt(r.byBucket[k])}</b>
+                                      </span>
+                                    ))}
                                 </div>
+                                {isWell && (
+                                  <div className="pos-actions">
+                                    <button
+                                      className="btn ghost sm"
+                                      disabled={!r.byBucket.WELLHEAD}
+                                      onClick={() =>
+                                        setTransfer({
+                                          siteId: s.id,
+                                          siteName: s.name,
+                                          positionId: r.positionId,
+                                          displayName: r.displayName,
+                                          direction: 'in',
+                                          max: r.byBucket.WELLHEAD,
+                                        })
+                                      }
+                                    >
+                                      ⬇ Спуск
+                                    </button>
+                                    <button
+                                      className="btn ghost sm"
+                                      disabled={!r.byBucket.INWELL}
+                                      onClick={() =>
+                                        setTransfer({
+                                          siteId: s.id,
+                                          siteName: s.name,
+                                          positionId: r.positionId,
+                                          displayName: r.displayName,
+                                          direction: 'out',
+                                          max: r.byBucket.INWELL,
+                                        })
+                                      }
+                                    >
+                                      ⬆ Подъём
+                                    </button>
+                                  </div>
+                                )}
                               </div>
                             ))}
-                        </td>
-                      </tr>
-                    )}
-                  </Fragment>
-                );
-              })}
-            </tbody>
-          </table>
+                          </div>
+                        ))}
+                    </div>
+                  )}
+                </Fragment>
+              );
+            })}
+          </div>
         </div>
       ))}
 
