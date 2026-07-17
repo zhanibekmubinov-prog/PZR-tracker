@@ -120,6 +120,7 @@ export default function InventoryPage() {
   const [positions, setPositions] = useState<any[]>([]);
   const [card, setCard] = useState<any>(null);
   const [err, setErr] = useState('');
+  const [waking, setWaking] = useState(false);
 
   const reload = useCallback(() => {
     return Promise.all([apiFetch('/dashboard'), apiFetch('/sites'), apiFetch('/positions')])
@@ -127,21 +128,72 @@ export default function InventoryPage() {
         setDash(d);
         setSites(s);
         setPositions(p);
+        setErr('');
       })
       .catch((e) => setErr(e.message));
   }, []);
 
+  // Первичная загрузка с повторами: бесплатная база Azure SQL могла «уснуть»
+  // (авто-пауза) и просыпается ~30–60 сек — не показываем ошибку сразу, а ждём.
   useEffect(() => {
-    reload();
-  }, [reload]);
+    let cancelled = false;
+    const load = async (attempt = 0) => {
+      try {
+        const [d, s, p] = await Promise.all([
+          apiFetch('/dashboard'),
+          apiFetch('/sites'),
+          apiFetch('/positions'),
+        ]);
+        if (cancelled) return;
+        setDash(d);
+        setSites(s);
+        setPositions(p);
+        setErr('');
+        setWaking(false);
+      } catch (e: any) {
+        if (cancelled) return;
+        if (attempt < 12) {
+          setWaking(true);
+          setTimeout(() => load(attempt + 1), 4000);
+        } else {
+          setWaking(false);
+          setErr(e.message);
+        }
+      }
+    };
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const openCard = (id: string) => {
     setCard({ loading: true });
     apiFetch(`/positions/${id}/card`).then(setCard).catch((e) => setErr(e.message));
   };
 
-  if (err) return <div className="content"><div className="err-box">Ошибка: {err}. Убедитесь, что backend запущен (http://localhost:4000).</div></div>;
-  if (!dash) return <div className="center muted">Загрузка данных…</div>;
+  if (err && !dash)
+    return (
+      <div className="content">
+        <div className="err-box">Ошибка: {err}. Убедитесь, что backend запущен (http://localhost:4000).</div>
+      </div>
+    );
+  if (!dash)
+    return (
+      <div className="center muted" style={{ flexDirection: 'column', gap: 10, padding: 24, textAlign: 'center' }}>
+        <div style={{ fontSize: 28 }}>⏳</div>
+        {waking ? (
+          <>
+            <div style={{ fontWeight: 600 }}>База просыпается, подождите…</div>
+            <div style={{ fontSize: 13 }}>
+              Бесплатная база засыпает при простое и включается за 30–60 секунд. Загрузка начнётся автоматически.
+            </div>
+          </>
+        ) : (
+          <div>Загрузка данных…</div>
+        )}
+      </div>
+    );
 
   return (
     <>
