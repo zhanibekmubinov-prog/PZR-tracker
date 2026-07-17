@@ -229,3 +229,12 @@ textarea { min-height: 74px; resize: vertical; width: 100%; }
 .sum-table .sticky-col { position: sticky; left: 0; background: var(--panel); z-index: 1; box-shadow: 1px 0 0 var(--border); }
 .sum-table thead .sticky-col { background: #f7f9fc; }
 .sum-table tfoot td { background: #f7f9fc; border-top: 2px solid var(--border); }
+
+/* ---------- Печать отчётов ---------- */
+@media print {
+  .appbar, .itabs, .no-print { display: none !important; }
+  main.content { padding: 0; max-width: 100%; }
+  .print-area { box-shadow: none !important; border: none !important; margin: 0; padding: 0; }
+  .sum-table .sticky-col { position: static; box-shadow: none; }
+  body { background: #fff; }
+}
