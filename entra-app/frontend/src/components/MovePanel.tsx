@@ -9,7 +9,7 @@ const CAT_ORDER = ['NKT', 'PACKER', 'AGRP'];
 const SOURCE_BUCKETS = ['WELLHEAD', 'BASE', 'FIELD', 'INWELL'];
 
 type Site = { id: string; name: string; district: string | null };
-type Position = { id: string; category: string; displayName: string };
+type Position = { id: string; category: string; displayName: string; total: number };
 type Cell = { siteId: string; siteName: string; bucket: string; quantity: number };
 
 export default function MovePanel({ onDone }: { onDone: () => void }) {
@@ -52,7 +52,8 @@ export default function MovePanel({ onDone }: { onDone: () => void }) {
     apiFetch(`/operations/stock/${positionId}`).then(setStock).catch(() => setStock([]));
   }, [positionId]);
 
-  const catPositions = positions.filter((p) => p.category === category);
+  // Только существующие позиции (с остатком); нулевые не показываем.
+  const catPositions = positions.filter((p) => p.category === category && (p.total ?? 0) > 0);
 
   // Доступно у источника = сумма по локациям SOURCE_BUCKETS (без брака).
   const available = useMemo(() => {

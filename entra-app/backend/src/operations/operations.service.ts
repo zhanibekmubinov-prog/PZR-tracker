@@ -312,9 +312,9 @@ export class OperationsService {
     }));
   }
 
-  /** Плоские справочники для форм: объекты и позиции. */
+  /** Плоские справочники для форм: объекты и позиции (с суммарным остатком). */
   async formData() {
-    const [sites, positions] = await Promise.all([
+    const [sites, positions, sums] = await Promise.all([
       this.prisma.site.findMany({
         include: { district: true },
         orderBy: { name: 'asc' },
@@ -323,7 +323,9 @@ export class OperationsService {
         where: { active: true },
         orderBy: [{ category: 'asc' }, { displayName: 'asc' }],
       }),
+      this.prisma.stock.groupBy({ by: ['positionId'], _sum: { quantity: true } }),
     ]);
+    const totalById = new Map(sums.map((s) => [s.positionId, s._sum.quantity || 0]));
     return {
       sites: sites.map((s) => ({
         id: s.id,
@@ -335,6 +337,7 @@ export class OperationsService {
         id: p.id,
         category: p.category,
         displayName: p.displayName,
+        total: totalById.get(p.id) || 0,
       })),
     };
   }
