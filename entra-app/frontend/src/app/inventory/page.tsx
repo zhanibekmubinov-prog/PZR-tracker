@@ -6,6 +6,7 @@ import MovePanel from '@/components/MovePanel';
 import JournalPanel from '@/components/JournalPanel';
 import SitesPanel from '@/components/SitesPanel';
 import SettingsPanel from '@/components/SettingsPanel';
+import SummaryPanel from '@/components/SummaryPanel';
 
 const fmt = (n: number) => (n || 0).toLocaleString('ru-RU');
 
@@ -111,7 +112,9 @@ function Donut({ items }: { items: { label: string; value: number; color: string
 }
 
 export default function InventoryPage() {
-  const [tab, setTab] = useState<'dash' | 'sites' | 'nomen' | 'move' | 'journal' | 'settings'>('dash');
+  const [tab, setTab] = useState<
+    'dash' | 'sites' | 'nomen' | 'move' | 'journal' | 'summary' | 'settings'
+  >('dash');
   const [dash, setDash] = useState<any>(null);
   const [sites, setSites] = useState<any[]>([]);
   const [positions, setPositions] = useState<any[]>([]);
@@ -155,6 +158,7 @@ export default function InventoryPage() {
         <button className={tab === 'nomen' ? 'active' : ''} onClick={() => setTab('nomen')}>📦 Номенклатура</button>
         <button className={tab === 'move' ? 'active' : ''} onClick={() => setTab('move')}>🔄 Перемещение</button>
         <button className={tab === 'journal' ? 'active' : ''} onClick={() => setTab('journal')}>📒 Журнал</button>
+        <button className={tab === 'summary' ? 'active' : ''} onClick={() => setTab('summary')}>📋 Сводка</button>
         <button className={tab === 'settings' ? 'active' : ''} onClick={() => setTab('settings')}>⚙️ Настройки</button>
       </nav>
 
@@ -235,6 +239,8 @@ export default function InventoryPage() {
         {tab === 'move' && <MovePanel onDone={reload} />}
 
         {tab === 'journal' && <JournalPanel canReverse onDone={reload} />}
+
+        {tab === 'summary' && <SummaryPanel />}
 
         {tab === 'settings' && <SettingsPanel onDone={reload} />}
       </main>

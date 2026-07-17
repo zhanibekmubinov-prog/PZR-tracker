@@ -221,3 +221,11 @@ textarea { min-height: 74px; resize: vertical; width: 100%; }
   .cat-btn { padding: 10px 16px; }
   input[type="text"], input[type="search"], input[type="number"], input[type="date"], select, textarea { font-size: 16px; } /* iOS не зумит при 16px */
 }
+
+/* ---------- Сводная таблица ---------- */
+.sum-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.sum-table { min-width: 100%; }
+.sum-table th, .sum-table td { white-space: nowrap; }
+.sum-table .sticky-col { position: sticky; left: 0; background: var(--panel); z-index: 1; box-shadow: 1px 0 0 var(--border); }
+.sum-table thead .sticky-col { background: #f7f9fc; }
+.sum-table tfoot td { background: #f7f9fc; border-top: 2px solid var(--border); }

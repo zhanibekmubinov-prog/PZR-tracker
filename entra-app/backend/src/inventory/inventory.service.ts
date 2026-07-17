@@ -172,6 +172,73 @@ export class InventoryService {
     return positions.map((p) => ({ ...p, total: totalById.get(p.id) || 0 }));
   }
 
+  /** Сводная таблица: позиции × локации и позиции × районы (глобально). */
+  async summary() {
+    const [positions, stock] = await Promise.all([
+      this.prisma.position.findMany({ orderBy: [{ category: 'asc' }, { displayName: 'asc' }] }),
+      this.prisma.stock.findMany({
+        include: { position: true, site: { include: { district: true } } },
+      }),
+    ]);
+
+    // список районов (по алфавиту, «Без района» в конец)
+    const districtNames = [...new Set(stock.map((s) => s.site.district?.name || 'Без района'))].sort(
+      (a, b) => (a === 'Без района' ? 1 : b === 'Без района' ? -1 : a.localeCompare(b, 'ru')),
+    );
+
+    const zeroBuckets = () => ({ BASE: 0, FIELD: 0, WELLHEAD: 0, INWELL: 0, SPECIAL: 0 });
+    const zeroDistricts = () => Object.fromEntries(districtNames.map((d) => [d, 0]));
+
+    type Row = {
+      positionId: string;
+      displayName: string;
+      byBucket: Record<string, number>;
+      byDistrict: Record<string, number>;
+      total: number;
+    };
+    const rowByPos = new Map<string, Row>();
+    for (const p of positions) {
+      rowByPos.set(p.id, {
+        positionId: p.id,
+        displayName: p.displayName,
+        byBucket: zeroBuckets(),
+        byDistrict: zeroDistricts(),
+        total: 0,
+      });
+    }
+    for (const s of stock) {
+      const row = rowByPos.get(s.positionId);
+      if (!row) continue;
+      const dName = s.site.district?.name || 'Без района';
+      row.byBucket[s.bucket] += s.quantity;
+      row.byDistrict[dName] = (row.byDistrict[dName] || 0) + s.quantity;
+      row.total += s.quantity;
+    }
+
+    const catOf = new Map(positions.map((p) => [p.id, p.category]));
+    const categories = CATEGORIES.map((cat) => {
+      const rows = [...rowByPos.values()].filter((r) => catOf.get(r.positionId) === cat);
+      const totalByBucket = zeroBuckets();
+      const totalByDistrict = zeroDistricts();
+      let total = 0;
+      for (const r of rows) {
+        for (const b of BUCKETS) totalByBucket[b] += r.byBucket[b];
+        for (const d of districtNames) totalByDistrict[d] += r.byDistrict[d];
+        total += r.total;
+      }
+      return { category: cat, rows, totalByBucket, totalByDistrict, total };
+    });
+
+    const grand = { byBucket: zeroBuckets(), byDistrict: zeroDistricts(), total: 0 };
+    for (const c of categories) {
+      for (const b of BUCKETS) grand.byBucket[b] += c.totalByBucket[b];
+      for (const d of districtNames) grand.byDistrict[d] += c.totalByDistrict[d];
+      grand.total += c.total;
+    }
+
+    return { districts: districtNames, categories, grand };
+  }
+
   /** Карточка оборудования: итог, разбивка по объектам и местонахождению, история. */
   async card(positionId: string) {
     const position = await this.prisma.position.findUnique({ where: { id: positionId } });
