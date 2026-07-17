@@ -23,6 +23,11 @@ export class InventoryController {
     return this.inventory.siteDetail(id);
   }
 
+  @Get('districts')
+  districts() {
+    return this.inventory.listDistricts();
+  }
+
   @Get('positions')
   positions() {
     return this.inventory.positions();

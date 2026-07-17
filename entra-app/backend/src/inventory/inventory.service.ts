@@ -172,6 +172,64 @@ export class InventoryService {
     return positions.map((p) => ({ ...p, total: totalById.get(p.id) || 0 }));
   }
 
+  /** Список районов. */
+  async listDistricts() {
+    return this.prisma.district.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true } });
+  }
+
+  private async resolveDistrictId(name?: string | null): Promise<string | null> {
+    const n = (name || '').trim();
+    if (!n) return null;
+    const existing = await this.prisma.district.findUnique({ where: { name: n } });
+    if (existing) return existing.id;
+    const created = await this.prisma.district.create({ data: { name: n } });
+    return created.id;
+  }
+
+  /** Создать объект (название, тип, район — район создаётся, если новый). */
+  async createSiteFull(dto: { name: string; type?: string; district?: string }) {
+    const name = (dto.name || '').trim();
+    if (!name) throw new NotFoundException('Укажите название объекта');
+    const exists = await this.prisma.site.findUnique({ where: { name } });
+    if (exists) throw new NotFoundException('Объект с таким названием уже существует');
+    const districtId = await this.resolveDistrictId(dto.district);
+    return this.prisma.site.create({ data: { name, type: dto.type || 'WELL', districtId } });
+  }
+
+  /** Переименовать / изменить тип / сменить район объекта. */
+  async updateSite(id: string, dto: { name?: string; type?: string; district?: string }) {
+    const site = await this.prisma.site.findUnique({ where: { id } });
+    if (!site) throw new NotFoundException('Объект не найден');
+    const data: { name?: string; type?: string; districtId?: string | null } = {};
+    if (dto.name != null) {
+      const n = dto.name.trim();
+      if (!n) throw new NotFoundException('Название не может быть пустым');
+      const other = await this.prisma.site.findUnique({ where: { name: n } });
+      if (other && other.id !== id) throw new NotFoundException('Объект с таким названием уже существует');
+      data.name = n;
+    }
+    if (dto.type != null) data.type = dto.type;
+    if (dto.district !== undefined) data.districtId = await this.resolveDistrictId(dto.district);
+    return this.prisma.site.update({ where: { id }, data });
+  }
+
+  /** Удалить объект (только пустой и без операций в журнале). */
+  async deleteSite(id: string) {
+    const site = await this.prisma.site.findUnique({ where: { id } });
+    if (!site) throw new NotFoundException('Объект не найден');
+    const sum = await this.prisma.stock.aggregate({ where: { siteId: id }, _sum: { quantity: true } });
+    if ((sum._sum.quantity || 0) > 0)
+      throw new NotFoundException('Нельзя удалить объект с остатками. Сначала переместите оборудование.');
+    const opCount = await this.prisma.operation.count({
+      where: { OR: [{ fromSiteId: id }, { toSiteId: id }] },
+    });
+    if (opCount > 0)
+      throw new NotFoundException('Нельзя удалить объект: по нему есть операции в журнале.');
+    await this.prisma.stock.deleteMany({ where: { siteId: id } });
+    await this.prisma.site.delete({ where: { id } });
+    return { deleted: true };
+  }
+
   /** Сводная таблица: позиции × локации и позиции × районы (глобально). */
   async summary() {
     const [positions, stock] = await Promise.all([

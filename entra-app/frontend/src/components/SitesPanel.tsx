@@ -1,6 +1,12 @@
 'use client';
-import { Fragment, useState } from 'react';
-import { apiFetch, apiPost } from '@/lib/apiClient';
+import { Fragment, useEffect, useState } from 'react';
+import { apiFetch, apiPost, apiPatchJson } from '@/lib/apiClient';
+
+const SITE_TYPE_OPTS = [
+  { key: 'BASE', label: 'База' },
+  { key: 'FIELD', label: 'Месторождение' },
+  { key: 'WELL', label: 'Скважина' },
+];
 
 const fmt = (n: number) => (n || 0).toLocaleString('ru-RU');
 const CAT_LABEL: Record<string, string> = { NKT: 'НКТ', PACKER: 'Пакеры', AGRP: 'АГРП' };
@@ -43,6 +49,58 @@ export default function SitesPanel({ groups, onChanged }: { groups: any[]; onCha
   const [tqty, setTqty] = useState('');
   const [tbusy, setTbusy] = useState(false);
   const [terr, setTerr] = useState('');
+  // управление объектами
+  const [districts, setDistricts] = useState<{ id: string; name: string }[]>([]);
+  const [addOpen, setAddOpen] = useState(false);
+  const [addName, setAddName] = useState('');
+  const [addType, setAddType] = useState('WELL');
+  const [addDistrict, setAddDistrict] = useState('');
+  const [addBusy, setAddBusy] = useState(false);
+  const [addErr, setAddErr] = useState('');
+
+  useEffect(() => {
+    apiFetch('/districts').then(setDistricts).catch(() => {});
+  }, [groups]);
+
+  const addSite = async () => {
+    const name = addName.trim();
+    if (!name) return;
+    setAddBusy(true);
+    setAddErr('');
+    try {
+      await apiPost('/sites', { name, type: addType, district: addDistrict.trim() || undefined });
+      setAddName('');
+      setAddDistrict('');
+      setAddOpen(false);
+      onChanged();
+    } catch (e: any) {
+      setAddErr(e.message);
+    } finally {
+      setAddBusy(false);
+    }
+  };
+
+  const renameSite = async (site: any) => {
+    const name = window.prompt('Новое название объекта:', site.name);
+    if (name == null || !name.trim() || name.trim() === site.name) return;
+    try {
+      await apiPatchJson(`/sites/${site.id}`, { name: name.trim() });
+      onChanged();
+    } catch (e: any) {
+      alert('Не удалось переименовать: ' + e.message);
+    }
+  };
+
+  const deleteSite = async (site: any) => {
+    if (!window.confirm(`Удалить объект «${site.name}»? Действие необратимо.`)) return;
+    try {
+      await apiFetch(`/sites/${site.id}`, { method: 'DELETE' });
+      if (openId === site.id) setOpenId(null);
+      onChanged();
+    } catch (e: any) {
+      alert('Не удалось удалить: ' + e.message);
+    }
+  };
 
   const loadDetail = (siteId: string) =>
     apiFetch(`/sites/${siteId}`).then((d) => setDetails((prev) => ({ ...prev, [siteId]: d })));
@@ -90,6 +148,60 @@ export default function SitesPanel({ groups, onChanged }: { groups: any[]; onCha
 
   return (
     <>
+      <div className="card">
+        {!addOpen ? (
+          <button className="btn" onClick={() => setAddOpen(true)}>➕ Добавить объект</button>
+        ) : (
+          <>
+            <h3>➕ Новый объект</h3>
+            <div className="form-grid">
+              <div className="field">
+                <label>Название</label>
+                <input
+                  type="text"
+                  className="full"
+                  value={addName}
+                  onChange={(e) => setAddName(e.target.value)}
+                  placeholder="напр. Скв. №777"
+                  autoFocus
+                />
+              </div>
+              <div className="field">
+                <label>Тип</label>
+                <select className="full" value={addType} onChange={(e) => setAddType(e.target.value)}>
+                  {SITE_TYPE_OPTS.map((t) => (
+                    <option key={t.key} value={t.key}>{t.label}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="field">
+                <label>Район / месторождение</label>
+                <input
+                  type="text"
+                  className="full"
+                  list="district-list"
+                  value={addDistrict}
+                  onChange={(e) => setAddDistrict(e.target.value)}
+                  placeholder="выберите или введите новый"
+                />
+                <datalist id="district-list">
+                  {districts.map((d) => (
+                    <option key={d.id} value={d.name} />
+                  ))}
+                </datalist>
+              </div>
+            </div>
+            {addErr && <div className="msg-err">{addErr}</div>}
+            <div className="toolbar">
+              <button className="btn" disabled={!addName.trim() || addBusy} onClick={addSite}>
+                {addBusy ? 'Создание…' : 'Создать'}
+              </button>
+              <button className="btn ghost" onClick={() => setAddOpen(false)}>Отмена</button>
+            </div>
+          </>
+        )}
+      </div>
+
       {groups.map((g) => (
         <div className="card" key={g.id}>
           <h3>
@@ -117,6 +229,10 @@ export default function SitesPanel({ groups, onChanged }: { groups: any[]; onCha
 
                   {open && (
                     <div className="site-detail">
+                      <div className="pos-actions" style={{ marginBottom: 10 }}>
+                        <button className="btn ghost sm" onClick={() => renameSite(s)}>✏️ Переименовать</button>
+                        <button className="btn ghost sm" style={{ color: 'var(--red)' }} onClick={() => deleteSite(s)}>🗑️ Удалить</button>
+                      </div>
                       {loadingId === s.id && <div className="muted">Загрузка…</div>}
                       {detail && detail.categories.length === 0 && (
                         <div className="muted">На объекте нет оборудования.</div>
