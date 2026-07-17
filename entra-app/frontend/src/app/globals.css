@@ -164,3 +164,7 @@ textarea { min-height: 74px; resize: vertical; width: 100%; }
 .cat-btn:last-child { border-right: none; }
 .cat-btn:hover { background: #f7f9fc; color: var(--text); }
 .cat-btn.active { background: var(--brand-2); color: #fff; }
+
+/* Логотип Caspian Integrated Services */
+.app-logo { height: 36px; width: auto; display: block; }
+.login-logo { height: 72px; width: auto; display: block; margin: 0 auto 20px; }

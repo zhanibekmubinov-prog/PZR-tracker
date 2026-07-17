@@ -51,6 +51,64 @@ function Bars({ items }: { items: { label: string; value: number; color?: string
   );
 }
 
+function Donut({ items }: { items: { label: string; value: number; color: string }[] }) {
+  const total = items.reduce((a, i) => a + i.value, 0);
+  const R = 58;
+  const C = 2 * Math.PI * R;
+  let offset = 0;
+  return (
+    <div style={{ display: 'flex', gap: 26, alignItems: 'center', flexWrap: 'wrap' }}>
+      <svg width={156} height={156} viewBox="0 0 156 156" style={{ flex: 'none' }}>
+        <circle cx={78} cy={78} r={R} fill="none" stroke="var(--border)" strokeWidth={18} />
+        <g transform="rotate(-90 78 78)">
+          {total > 0 &&
+            items.map((i, idx) => {
+              const len = (i.value / total) * C;
+              const el = (
+                <circle
+                  key={idx}
+                  cx={78}
+                  cy={78}
+                  r={R}
+                  fill="none"
+                  stroke={i.color}
+                  strokeWidth={18}
+                  strokeDasharray={`${len} ${C - len}`}
+                  strokeDashoffset={-offset}
+                  strokeLinecap="butt"
+                />
+              );
+              offset += len;
+              return el;
+            })}
+        </g>
+        <text x={78} y={74} textAnchor="middle" fontSize={26} fontWeight={750} fill="var(--text)">
+          {fmt(total)}
+        </text>
+        <text x={78} y={96} textAnchor="middle" fontSize={12} fill="var(--muted)">
+          всего
+        </text>
+      </svg>
+      <div style={{ flex: 1, minWidth: 170 }}>
+        {items.map((i, idx) => (
+          <div key={idx} className="brk-row" style={{ border: 'none', padding: '6px 0' }}>
+            <span>
+              <span className="idot" style={{ background: i.color }} />
+              {i.label}
+            </span>
+            <b>
+              {fmt(i.value)}{' '}
+              <span className="muted" style={{ fontWeight: 400 }}>
+                · {total ? Math.round((i.value / total) * 100) : 0}%
+              </span>
+            </b>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function InventoryPage() {
   const [tab, setTab] = useState<'dash' | 'sites' | 'nomen' | 'move' | 'journal'>('dash');
   const [dash, setDash] = useState<any>(null);
@@ -84,7 +142,8 @@ export default function InventoryPage() {
   return (
     <>
       <header className="appbar">
-        <h2>🛢️ {APP_NAME}</h2>
+        <img src="/cis-logo-white.svg" alt="Caspian Integrated Services" className="app-logo" />
+        <h2>{APP_NAME}</h2>
         <div className="spacer" />
         <span className="role-pill">Режим разработки</span>
       </header>
@@ -112,6 +171,17 @@ export default function InventoryPage() {
               <div className="stat red"><div className="l">🔴 Брак (НКТ)</div><div className="v">{fmt(dash.defectNkt)}</div></div>
               <div className="stat amber"><div className="l">🟠 Ремонт (пакеры)</div><div className="v">{fmt(dash.repairPackers)}</div></div>
               <div className="stat amber"><div className="l">🟠 Ремонт (АГРП)</div><div className="v">{fmt(dash.repairAgrp)}</div></div>
+            </div>
+
+            <div className="card">
+              <h3>🧰 Распределение по категориям</h3>
+              <Donut
+                items={[
+                  { label: 'НКТ', value: dash.byCategory.NKT, color: '#0d6efd' },
+                  { label: 'Пакеры', value: dash.byCategory.PACKER, color: '#8e44ad' },
+                  { label: 'АГРП', value: dash.byCategory.AGRP, color: '#1a9d5a' },
+                ]}
+              />
             </div>
 
             <div className="card">

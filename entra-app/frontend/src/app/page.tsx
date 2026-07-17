@@ -28,7 +28,7 @@ function LoginInner() {
   return (
     <div className="login-wrap">
       <div className="login-card">
-        <div className="logo-badge">CIS</div>
+        <img src="/cis-logo.svg" alt="Caspian Integrated Services" className="login-logo" />
         <h1>{APP_NAME}</h1>
         <p className="app-desc">
           Корпоративная система учёта нефтепромыслового оборудования (НКТ, пакеры, АГРП)
