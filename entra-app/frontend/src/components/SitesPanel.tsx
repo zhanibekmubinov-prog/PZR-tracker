@@ -1,6 +1,6 @@
 'use client';
 import { Fragment, useState } from 'react';
-import { apiFetch } from '@/lib/apiClient';
+import { apiFetch, apiPost } from '@/lib/apiClient';
 
 const fmt = (n: number) => (n || 0).toLocaleString('ru-RU');
 const CAT_LABEL: Record<string, string> = { NKT: 'НКТ', PACKER: 'Пакеры', AGRP: 'АГРП' };
@@ -18,10 +18,26 @@ const BUCKET_COLS = [
   { key: 'SPECIAL', label: 'Брак/Рем.' },
 ];
 
-export default function SitesPanel({ groups }: { groups: any[] }) {
+type TransferState = {
+  siteId: string;
+  siteName: string;
+  positionId: string;
+  displayName: string;
+  direction: 'in' | 'out';
+  max: number;
+};
+
+export default function SitesPanel({ groups, onChanged }: { groups: any[]; onChanged: () => void }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [details, setDetails] = useState<Record<string, any>>({});
   const [loadingId, setLoadingId] = useState<string | null>(null);
+  const [transfer, setTransfer] = useState<TransferState | null>(null);
+  const [tqty, setTqty] = useState('');
+  const [tbusy, setTbusy] = useState(false);
+  const [terr, setTerr] = useState('');
+
+  const loadDetail = (siteId: string) =>
+    apiFetch(`/sites/${siteId}`).then((d) => setDetails((prev) => ({ ...prev, [siteId]: d })));
 
   const toggle = (siteId: string) => {
     if (openId === siteId) {
@@ -31,10 +47,36 @@ export default function SitesPanel({ groups }: { groups: any[] }) {
     setOpenId(siteId);
     if (!details[siteId]) {
       setLoadingId(siteId);
-      apiFetch(`/sites/${siteId}`)
-        .then((d) => setDetails((prev) => ({ ...prev, [siteId]: d })))
+      loadDetail(siteId)
         .catch(() => {})
         .finally(() => setLoadingId(null));
+    }
+  };
+
+  const doTransfer = async () => {
+    if (!transfer) return;
+    const q = Math.trunc(Number(tqty)) || 0;
+    if (q <= 0 || q > transfer.max) {
+      setTerr(`Введите количество от 1 до ${transfer.max}`);
+      return;
+    }
+    setTbusy(true);
+    setTerr('');
+    try {
+      await apiPost('/operations/well-transfer', {
+        siteId: transfer.siteId,
+        positionId: transfer.positionId,
+        direction: transfer.direction,
+        quantity: q,
+      });
+      await loadDetail(transfer.siteId);
+      onChanged();
+      setTransfer(null);
+      setTqty('');
+    } catch (e: any) {
+      setTerr(e.message);
+    } finally {
+      setTbusy(false);
     }
   };
 
@@ -61,12 +103,10 @@ export default function SitesPanel({ groups }: { groups: any[] }) {
               {g.sites.map((s: any) => {
                 const open = openId === s.id;
                 const detail = details[s.id];
+                const isWell = s.type === 'WELL';
                 return (
                   <Fragment key={s.id}>
-                    <tr
-                      style={{ cursor: 'pointer' }}
-                      onClick={() => toggle(s.id)}
-                    >
+                    <tr style={{ cursor: 'pointer' }} onClick={() => toggle(s.id)}>
                       <td style={{ fontWeight: 600 }}>{s.name}</td>
                       <td className="muted">{SITE_TYPE[s.type] || s.type}</td>
                       <td style={{ textAlign: 'right', fontWeight: 700 }}>{fmt(s.total)}</td>
@@ -79,14 +119,17 @@ export default function SitesPanel({ groups }: { groups: any[] }) {
                           {detail && detail.categories.length === 0 && (
                             <div className="muted">На объекте нет оборудования.</div>
                           )}
+                          {isWell && detail && detail.categories.length > 0 && (
+                            <div className="muted" style={{ marginBottom: 8, fontSize: 12.5 }}>
+                              Скважина: кнопками ⬇/⬆ выполняется спуск (устье → в скважине) и подъём.
+                            </div>
+                          )}
                           {detail &&
                             detail.categories.map((c: any) => (
                               <div key={c.category} style={{ marginBottom: 14 }}>
                                 <div style={{ fontWeight: 700, margin: '6px 0' }}>
                                   {CAT_LABEL[c.category]}{' '}
-                                  <span className="muted" style={{ fontWeight: 400 }}>
-                                    · {fmt(c.total)} ед.
-                                  </span>
+                                  <span className="muted" style={{ fontWeight: 400 }}>· {fmt(c.total)} ед.</span>
                                 </div>
                                 <div style={{ overflowX: 'auto' }}>
                                   <table>
@@ -97,6 +140,7 @@ export default function SitesPanel({ groups }: { groups: any[] }) {
                                           <th key={b.key} style={{ textAlign: 'right' }}>{b.label}</th>
                                         ))}
                                         <th style={{ textAlign: 'right' }}>Всего</th>
+                                        {isWell && <th style={{ textAlign: 'center' }}>Спуск/Подъём</th>}
                                       </tr>
                                     </thead>
                                     <tbody>
@@ -115,6 +159,44 @@ export default function SitesPanel({ groups }: { groups: any[] }) {
                                             </td>
                                           ))}
                                           <td style={{ textAlign: 'right', fontWeight: 700 }}>{fmt(r.total)}</td>
+                                          {isWell && (
+                                            <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
+                                              <button
+                                                className="link-btn"
+                                                disabled={!r.byBucket.WELLHEAD}
+                                                title="Спуск в скважину (устье → в скважине)"
+                                                onClick={() =>
+                                                  setTransfer({
+                                                    siteId: s.id,
+                                                    siteName: s.name,
+                                                    positionId: r.positionId,
+                                                    displayName: r.displayName,
+                                                    direction: 'in',
+                                                    max: r.byBucket.WELLHEAD,
+                                                  })
+                                                }
+                                              >
+                                                ⬇
+                                              </button>{' '}
+                                              <button
+                                                className="link-btn"
+                                                disabled={!r.byBucket.INWELL}
+                                                title="Подъём из скважины (в скважине → устье)"
+                                                onClick={() =>
+                                                  setTransfer({
+                                                    siteId: s.id,
+                                                    siteName: s.name,
+                                                    positionId: r.positionId,
+                                                    displayName: r.displayName,
+                                                    direction: 'out',
+                                                    max: r.byBucket.INWELL,
+                                                  })
+                                                }
+                                              >
+                                                ⬆
+                                              </button>
+                                            </td>
+                                          )}
                                         </tr>
                                       ))}
                                     </tbody>
@@ -132,6 +214,45 @@ export default function SitesPanel({ groups }: { groups: any[] }) {
           </table>
         </div>
       ))}
+
+      {transfer && (
+        <div className="imodal-bg" onClick={() => setTransfer(null)}>
+          <div className="imodal" style={{ maxWidth: 420 }} onClick={(e) => e.stopPropagation()}>
+            <div className="imodal-head">
+              <h3 style={{ margin: 0 }}>
+                {transfer.direction === 'in' ? '⬇ Спуск в скважину' : '⬆ Подъём из скважины'}
+              </h3>
+              <button className="btn light" style={{ background: '#eee', color: '#333' }} onClick={() => setTransfer(null)}>✕</button>
+            </div>
+            <div className="imodal-body">
+              <div className="muted" style={{ marginBottom: 6 }}>{transfer.siteName}</div>
+              <div style={{ fontWeight: 600, marginBottom: 12 }}>{transfer.displayName}</div>
+              <div className="field">
+                <label>
+                  Количество ({transfer.direction === 'in' ? 'на устье' : 'в скважине'}: {fmt(transfer.max)})
+                </label>
+                <input
+                  type="number"
+                  className="full"
+                  min={1}
+                  max={transfer.max}
+                  value={tqty}
+                  autoFocus
+                  onChange={(e) => setTqty(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && doTransfer()}
+                />
+              </div>
+              {terr && <div className="msg-err">{terr}</div>}
+              <div className="toolbar" style={{ justifyContent: 'flex-end' }}>
+                <button className="btn ghost" onClick={() => setTransfer(null)}>Отмена</button>
+                <button className="btn" disabled={tbusy} onClick={doTransfer}>
+                  {tbusy ? '…' : 'Выполнить'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

@@ -125,7 +125,7 @@ export default function InventoryPage() {
           </>
         )}
 
-        {tab === 'sites' && <SitesPanel groups={sites} />}
+        {tab === 'sites' && <SitesPanel groups={sites} onChanged={reload} />}
 
         {tab === 'nomen' && (
           <div className="card">

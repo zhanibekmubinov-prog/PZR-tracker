@@ -14,12 +14,22 @@ const BUCKETS: string[] = [
 export interface MoveDto {
   positionId: string;
   fromSiteId: string;
-  fromBucket: string;
   toSiteId: string;
-  toBucket: string;
   quantity: number;
   comment?: string;
 }
+
+export interface WellTransferDto {
+  siteId: string;
+  positionId: string;
+  direction: 'in' | 'out'; // in = устье→в скважине (спуск), out = в скважине→устье (подъём)
+  quantity: number;
+  comment?: string;
+}
+
+// Порядок автоматического списания у объекта-источника: устье → база → месторождение → в скважине.
+// Брак/ремонт (SPECIAL) обычными перемещениями не трогаем.
+const SOURCE_ORDER: string[] = [Bucket.WELLHEAD, Bucket.BASE, Bucket.FIELD, Bucket.INWELL];
 
 export interface AdjustDto {
   positionId: string;
@@ -73,33 +83,96 @@ export class OperationsService {
     if (count !== uniq.length) throw new NotFoundException('Объект не найден');
   }
 
-  /** Перемещение: источник уменьшается, приёмник увеличивается, пишется операция MOVE. */
+  /**
+   * Перемещение между объектами. Локации не выбираются:
+   *   - у источника списывается автоматически в порядке SOURCE_ORDER (устье→база→месторожд.→скважина);
+   *   - у приёмника всё зачисляется на «устье».
+   * Если списание охватывает несколько локаций — создаётся операция MOVE на каждую.
+   */
   async move(dto: MoveDto, actor: Actor) {
-    const { positionId, fromSiteId, fromBucket, toSiteId, toBucket, comment } = dto;
+    const { positionId, fromSiteId, toSiteId, comment } = dto;
     const quantity = Math.trunc(Number(dto.quantity));
     if (!quantity || quantity <= 0) throw new BadRequestException('Количество должно быть больше 0');
-    if (!BUCKETS.includes(fromBucket) || !BUCKETS.includes(toBucket))
-      throw new BadRequestException('Неверная локация (bucket)');
-    if (fromSiteId === toSiteId && fromBucket === toBucket)
-      throw new BadRequestException('Источник и приёмник совпадают');
+    if (fromSiteId === toSiteId) throw new BadRequestException('Источник и приёмник совпадают');
     await this.assertRefs(positionId, [fromSiteId, toSiteId]);
 
     return this.prisma.$transaction(async (tx) => {
-      await this.changeStock(tx, fromSiteId, positionId, fromBucket, -quantity);
-      await this.changeStock(tx, toSiteId, positionId, toBucket, quantity);
+      const rows = await tx.stock.findMany({
+        where: { siteId: fromSiteId, positionId, bucket: { in: SOURCE_ORDER } },
+      });
+      const byBucket = new Map(rows.map((r) => [r.bucket, r]));
+      const totalAvail = SOURCE_ORDER.reduce((a, b) => a + (byBucket.get(b)?.quantity ?? 0), 0);
+      if (totalAvail < quantity)
+        throw new BadRequestException(`Недостаточно остатка у источника: доступно ${totalAvail}`);
+
+      let remaining = quantity;
+      const created: { fromBucket: string; quantity: number }[] = [];
+      for (const bucket of SOURCE_ORDER) {
+        if (remaining <= 0) break;
+        const st = byBucket.get(bucket);
+        const avail = st?.quantity ?? 0;
+        if (avail <= 0) continue;
+        const take = Math.min(avail, remaining);
+        await tx.stock.update({ where: { id: st!.id }, data: { quantity: avail - take } });
+        await this.changeStock(tx, toSiteId, positionId, Bucket.WELLHEAD, take);
+        await tx.operation.create({
+          data: {
+            type: OperationType.MOVE,
+            positionId,
+            fromSiteId,
+            fromBucket: bucket,
+            toSiteId,
+            toBucket: Bucket.WELLHEAD,
+            quantity: take,
+            userEmail: actor.email,
+            comment: comment || null,
+          },
+        });
+        created.push({ fromBucket: bucket, quantity: take });
+        remaining -= take;
+      }
+      return { moved: quantity, parts: created };
+    });
+  }
+
+  /** Спуск/подъём внутри скважины: устье ↔ в скважине. Пишется операция MOVE. */
+  async wellTransfer(dto: WellTransferDto, actor: Actor) {
+    const { siteId, positionId, direction, comment } = dto;
+    const quantity = Math.trunc(Number(dto.quantity));
+    if (!quantity || quantity <= 0) throw new BadRequestException('Количество должно быть больше 0');
+    if (direction !== 'in' && direction !== 'out')
+      throw new BadRequestException('Неверное направление');
+    await this.assertRefs(positionId, [siteId]);
+    const from = direction === 'in' ? Bucket.WELLHEAD : Bucket.INWELL;
+    const to = direction === 'in' ? Bucket.INWELL : Bucket.WELLHEAD;
+
+    return this.prisma.$transaction(async (tx) => {
+      await this.changeStock(tx, siteId, positionId, from, -quantity);
+      await this.changeStock(tx, siteId, positionId, to, quantity);
       return tx.operation.create({
         data: {
           type: OperationType.MOVE,
           positionId,
-          fromSiteId,
-          fromBucket,
-          toSiteId,
-          toBucket,
+          fromSiteId: siteId,
+          fromBucket: from,
+          toSiteId: siteId,
+          toBucket: to,
           quantity,
           userEmail: actor.email,
-          comment: comment || null,
+          comment: comment || (direction === 'in' ? 'Спуск в скважину' : 'Подъём из скважины'),
         },
       });
+    });
+  }
+
+  /** Создать новый объект (по умолчанию — скважина). */
+  async createSite(name: string, type?: string, districtId?: string | null) {
+    const clean = (name || '').trim();
+    if (!clean) throw new BadRequestException('Укажите название объекта');
+    const exists = await this.prisma.site.findUnique({ where: { name: clean } });
+    if (exists) throw new BadRequestException('Объект с таким названием уже существует');
+    return this.prisma.site.create({
+      data: { name: clean, type: type || 'WELL', districtId: districtId || null },
     });
   }
 

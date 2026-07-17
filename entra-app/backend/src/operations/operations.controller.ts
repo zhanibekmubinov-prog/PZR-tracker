@@ -9,6 +9,7 @@ import {
   JournalQuery,
   MoveDto,
   OperationsService,
+  WellTransferDto,
 } from './operations.service';
 
 @UseGuards(AuthGuard)
@@ -40,6 +41,22 @@ export class OperationsController {
   @Roles(Role.ADMINISTRATOR, Role.OPERATOR)
   move(@Body() dto: MoveDto, @CurrentUser() user: { email: string }) {
     return this.ops.move(dto, user);
+  }
+
+  /** Спуск/подъём внутри скважины: устье ↔ в скважине (Оператор/Администратор). */
+  @Post('well-transfer')
+  @UseGuards(RolesGuard)
+  @Roles(Role.ADMINISTRATOR, Role.OPERATOR)
+  wellTransfer(@Body() dto: WellTransferDto, @CurrentUser() user: { email: string }) {
+    return this.ops.wellTransfer(dto, user);
+  }
+
+  /** Создать объект (по умолчанию скважина) (Оператор/Администратор). */
+  @Post('site')
+  @UseGuards(RolesGuard)
+  @Roles(Role.ADMINISTRATOR, Role.OPERATOR)
+  createSite(@Body() body: { name: string; type?: string; districtId?: string | null }) {
+    return this.ops.createSite(body.name, body.type, body.districtId);
   }
 
   /** Корректировка остатка (Оператор/Администратор). */

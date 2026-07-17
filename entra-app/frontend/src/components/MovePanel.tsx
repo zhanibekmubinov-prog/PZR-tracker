@@ -4,13 +4,9 @@ import { apiFetch, apiPost } from '@/lib/apiClient';
 
 const fmt = (n: number) => (n || 0).toLocaleString('ru-RU');
 const CAT_LABEL: Record<string, string> = { NKT: 'НКТ', PACKER: 'Пакеры', AGRP: 'АГРП' };
-const BUCKETS = [
-  { key: 'BASE', label: 'На базе' },
-  { key: 'FIELD', label: 'На месторождении' },
-  { key: 'WELLHEAD', label: 'В устье' },
-  { key: 'INWELL', label: 'В скважине' },
-  { key: 'SPECIAL', label: 'Брак / Ремонт' },
-];
+const CAT_ORDER = ['NKT', 'PACKER', 'AGRP'];
+// Локации, из которых можно списывать у источника (брак/ремонт не трогаем).
+const SOURCE_BUCKETS = ['WELLHEAD', 'BASE', 'FIELD', 'INWELL'];
 
 type Site = { id: string; name: string; district: string | null };
 type Position = { id: string; category: string; displayName: string };
@@ -23,26 +19,28 @@ export default function MovePanel({ onDone }: { onDone: () => void }) {
   const [positionId, setPositionId] = useState('');
   const [stock, setStock] = useState<Cell[]>([]);
   const [fromSiteId, setFromSiteId] = useState('');
-  const [fromBucket, setFromBucket] = useState('BASE');
   const [toSiteId, setToSiteId] = useState('');
-  const [toBucket, setToBucket] = useState('FIELD');
   const [qty, setQty] = useState('');
   const [comment, setComment] = useState('');
   const [recent, setRecent] = useState<any[]>([]);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [err, setErr] = useState('');
+  // добавление скважины
+  const [addWellOpen, setAddWellOpen] = useState(false);
+  const [newWell, setNewWell] = useState('');
+  const [addingWell, setAddingWell] = useState(false);
 
   const loadRecent = () =>
     apiFetch('/operations?type=MOVE&take=15').then(setRecent).catch(() => {});
+  const loadForm = () =>
+    apiFetch('/operations/form-data').then((d) => {
+      setSites(d.sites);
+      setPositions(d.positions);
+    });
 
   useEffect(() => {
-    apiFetch('/operations/form-data')
-      .then((d) => {
-        setSites(d.sites);
-        setPositions(d.positions);
-      })
-      .catch((e) => setErr(e.message));
+    loadForm().catch((e) => setErr(e.message));
     loadRecent();
   }, []);
 
@@ -54,15 +52,18 @@ export default function MovePanel({ onDone }: { onDone: () => void }) {
     apiFetch(`/operations/stock/${positionId}`).then(setStock).catch(() => setStock([]));
   }, [positionId]);
 
+  const catPositions = positions.filter((p) => p.category === category);
+
+  // Доступно у источника = сумма по локациям SOURCE_BUCKETS (без брака).
   const available = useMemo(() => {
-    const c = stock.find((s) => s.siteId === fromSiteId && s.bucket === fromBucket);
-    return c ? c.quantity : 0;
-  }, [stock, fromSiteId, fromBucket]);
+    return stock
+      .filter((s) => s.siteId === fromSiteId && SOURCE_BUCKETS.includes(s.bucket))
+      .reduce((a, s) => a + s.quantity, 0);
+  }, [stock, fromSiteId]);
 
   const qn = Math.trunc(Number(qty)) || 0;
-  const sameCell = fromSiteId === toSiteId && fromBucket === toBucket;
   const canSubmit =
-    !!positionId && !!fromSiteId && !!toSiteId && qn > 0 && qn <= available && !sameCell && !busy;
+    !!positionId && !!fromSiteId && !!toSiteId && fromSiteId !== toSiteId && qn > 0 && qn <= available && !busy;
 
   const submit = async () => {
     setBusy(true);
@@ -71,13 +72,11 @@ export default function MovePanel({ onDone }: { onDone: () => void }) {
       await apiPost('/operations/move', {
         positionId,
         fromSiteId,
-        fromBucket,
         toSiteId,
-        toBucket,
         quantity: qn,
         comment: comment.trim() || undefined,
       });
-      setMsg({ ok: true, text: `Перемещено ${fmt(qn)} ед.` });
+      setMsg({ ok: true, text: `Перемещено ${fmt(qn)} ед. на устье` });
       setQty('');
       setComment('');
       const [s] = await Promise.all([apiFetch(`/operations/stock/${positionId}`), loadRecent()]);
@@ -90,10 +89,26 @@ export default function MovePanel({ onDone }: { onDone: () => void }) {
     }
   };
 
+  const addWell = async () => {
+    const name = newWell.trim();
+    if (!name) return;
+    setAddingWell(true);
+    try {
+      const site = await apiPost('/operations/site', { name, type: 'WELL' });
+      await loadForm();
+      setToSiteId(site.id);
+      setNewWell('');
+      setAddWellOpen(false);
+      onDone();
+    } catch (e: any) {
+      setMsg({ ok: false, text: e.message });
+    } finally {
+      setAddingWell(false);
+    }
+  };
+
   if (err) return <div className="err-box">Ошибка: {err}</div>;
 
-  const CAT_ORDER = ['NKT', 'PACKER', 'AGRP'];
-  const catPositions = positions.filter((p) => p.category === category);
   const siteOptions = sites.map((s) => (
     <option key={s.id} value={s.id}>
       {s.name}
@@ -106,8 +121,9 @@ export default function MovePanel({ onDone }: { onDone: () => void }) {
       <div className="card">
         <h3>🔄 Перемещение оборудования</h3>
         <div className="muted" style={{ marginBottom: 14 }}>
-          Перенос количества между локациями. Источник уменьшается, приёмник увеличивается. Операция
-          записывается в журнал.
+          Перенос между объектами. Оборудование зачисляется на <b>устье</b> объекта-приёмника; у
+          источника списывается автоматически (устье → база/месторождение → в скважине). Спуск в
+          скважину выполняется внутри объекта (вкладка «Объекты»).
         </div>
 
         <div className="field">
@@ -131,16 +147,10 @@ export default function MovePanel({ onDone }: { onDone: () => void }) {
 
         <div className="field">
           <label>Позиция — {CAT_LABEL[category]}</label>
-          <select
-            className="full"
-            value={positionId}
-            onChange={(e) => setPositionId(e.target.value)}
-          >
+          <select className="full" value={positionId} onChange={(e) => setPositionId(e.target.value)}>
             <option value="">— выберите позицию —</option>
             {catPositions.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.displayName}
-              </option>
+              <option key={p.id} value={p.id}>{p.displayName}</option>
             ))}
           </select>
         </div>
@@ -155,23 +165,13 @@ export default function MovePanel({ onDone }: { onDone: () => void }) {
                 {siteOptions}
               </select>
             </div>
-            <div className="field">
-              <label>Локация</label>
-              <select className="full" value={fromBucket} onChange={(e) => setFromBucket(e.target.value)}>
-                {BUCKETS.map((b) => (
-                  <option key={b.key} value={b.key}>{b.label}</option>
-                ))}
-              </select>
-            </div>
-            <div className={'avail' + (available ? '' : ' zero')}>
-              Доступно: {fmt(available)} ед.
-            </div>
+            <div className={'avail' + (available ? '' : ' zero')}>Доступно: {fmt(available)} ед.</div>
           </div>
 
           <div className="move-arrow">➜</div>
 
           <div className="loc-box">
-            <h4>Куда</h4>
+            <h4>Куда · на устье</h4>
             <div className="field">
               <label>Объект</label>
               <select className="full" value={toSiteId} onChange={(e) => setToSiteId(e.target.value)}>
@@ -179,14 +179,27 @@ export default function MovePanel({ onDone }: { onDone: () => void }) {
                 {siteOptions}
               </select>
             </div>
-            <div className="field">
-              <label>Локация</label>
-              <select className="full" value={toBucket} onChange={(e) => setToBucket(e.target.value)}>
-                {BUCKETS.map((b) => (
-                  <option key={b.key} value={b.key}>{b.label}</option>
-                ))}
-              </select>
-            </div>
+            {addWellOpen ? (
+              <div className="field">
+                <label>Название новой скважины</label>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <input
+                    type="text"
+                    className="full"
+                    value={newWell}
+                    onChange={(e) => setNewWell(e.target.value)}
+                    placeholder="напр. Скв. №777"
+                    onKeyDown={(e) => e.key === 'Enter' && addWell()}
+                  />
+                  <button className="btn sm" disabled={!newWell.trim() || addingWell} onClick={addWell}>
+                    {addingWell ? '…' : 'OK'}
+                  </button>
+                  <button className="btn ghost sm" onClick={() => setAddWellOpen(false)}>✕</button>
+                </div>
+              </div>
+            ) : (
+              <button className="link-btn" onClick={() => setAddWellOpen(true)}>➕ Добавить скважину</button>
+            )}
           </div>
         </div>
 
@@ -215,12 +228,10 @@ export default function MovePanel({ onDone }: { onDone: () => void }) {
           </div>
         </div>
 
-        {sameCell && fromSiteId && (
+        {fromSiteId && toSiteId && fromSiteId === toSiteId && (
           <div className="msg-err">Источник и приёмник совпадают.</div>
         )}
-        {qn > available && (
-          <div className="msg-err">Недостаточно остатка: доступно {fmt(available)} ед.</div>
-        )}
+        {qn > available && <div className="msg-err">Недостаточно остатка: доступно {fmt(available)} ед.</div>}
 
         <div className="toolbar">
           <button className="btn" disabled={!canSubmit} onClick={submit}>
@@ -246,9 +257,7 @@ export default function MovePanel({ onDone }: { onDone: () => void }) {
               <tr key={o.id}>
                 <td className="muted">{new Date(o.createdAt).toLocaleString('ru-RU')}</td>
                 <td>{o.position}</td>
-                <td className="muted">
-                  {o.fromSite} → {o.toSite}
-                </td>
+                <td className="muted">{o.fromSite} → {o.toSite}</td>
                 <td style={{ textAlign: 'right', fontWeight: 700 }}>{fmt(o.quantity)}</td>
               </tr>
             ))}
