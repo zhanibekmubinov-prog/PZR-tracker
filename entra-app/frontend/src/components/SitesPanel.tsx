@@ -249,60 +249,105 @@ export default function SitesPanel({ groups, onChanged }: { groups: any[]; onCha
                               {CAT_LABEL[c.category]}{' '}
                               <span className="muted" style={{ fontWeight: 400 }}>· {fmt(c.total)} ед.</span>
                             </div>
-                            {c.rows.map((r: any) => (
-                              <div className="pos-block" key={r.positionId}>
-                                <div className="pos-head">
-                                  <span className="pos-name">{r.displayName}</span>
-                                  <span className="pos-total">{fmt(r.total)}</span>
-                                </div>
-                                <div className="pos-chips">
-                                  {cols
-                                    .filter((k) => r.byBucket[k])
-                                    .map((k) => (
-                                      <span className="chip" key={k}>
-                                        <span className="chip-dot" style={{ background: BUCKET_META[k].color }} />
-                                        {BUCKET_META[k].label}: <b>{fmt(r.byBucket[k])}</b>
-                                      </span>
+                            {/* Десктоп — горизонтальная таблица */}
+                            <div className="cat-table sum-wrap">
+                              <table className="sum-table">
+                                <thead>
+                                  <tr>
+                                    <th className="sticky-col">Тип / размер</th>
+                                    {cols.map((k) => (
+                                      <th key={k} style={{ textAlign: 'right' }}>{BUCKET_META[k].label}</th>
                                     ))}
-                                </div>
-                                {isWell && (
-                                  <div className="pos-actions">
-                                    <button
-                                      className="btn ghost sm"
-                                      disabled={!r.byBucket.WELLHEAD}
-                                      onClick={() =>
-                                        setTransfer({
-                                          siteId: s.id,
-                                          siteName: s.name,
-                                          positionId: r.positionId,
-                                          displayName: r.displayName,
-                                          direction: 'in',
-                                          max: r.byBucket.WELLHEAD,
-                                        })
-                                      }
-                                    >
-                                      ⬇ Спуск
-                                    </button>
-                                    <button
-                                      className="btn ghost sm"
-                                      disabled={!r.byBucket.INWELL}
-                                      onClick={() =>
-                                        setTransfer({
-                                          siteId: s.id,
-                                          siteName: s.name,
-                                          positionId: r.positionId,
-                                          displayName: r.displayName,
-                                          direction: 'out',
-                                          max: r.byBucket.INWELL,
-                                        })
-                                      }
-                                    >
-                                      ⬆ Подъём
-                                    </button>
+                                    <th style={{ textAlign: 'right' }}>Всего</th>
+                                    {isWell && <th style={{ textAlign: 'center' }}>Спуск / Подъём</th>}
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {c.rows.map((r: any) => (
+                                    <tr key={r.positionId}>
+                                      <td className="sticky-col" style={{ fontWeight: 600 }}>{r.displayName}</td>
+                                      {cols.map((k) => {
+                                        const v = r.byBucket[k];
+                                        return (
+                                          <td key={k} style={{ textAlign: 'right', color: k === 'SPECIAL' && v ? 'var(--red)' : undefined }}>
+                                            {v ? fmt(v) : '—'}
+                                          </td>
+                                        );
+                                      })}
+                                      <td style={{ textAlign: 'right', fontWeight: 700 }}>{fmt(r.total)}</td>
+                                      {isWell && (
+                                        <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
+                                          <button
+                                            className="link-btn"
+                                            disabled={!r.byBucket.WELLHEAD}
+                                            title="Спуск в скважину"
+                                            onClick={() =>
+                                              setTransfer({ siteId: s.id, siteName: s.name, positionId: r.positionId, displayName: r.displayName, direction: 'in', max: r.byBucket.WELLHEAD })
+                                            }
+                                          >
+                                            ⬇
+                                          </button>{' '}
+                                          <button
+                                            className="link-btn"
+                                            disabled={!r.byBucket.INWELL}
+                                            title="Подъём из скважины"
+                                            onClick={() =>
+                                              setTransfer({ siteId: s.id, siteName: s.name, positionId: r.positionId, displayName: r.displayName, direction: 'out', max: r.byBucket.INWELL })
+                                            }
+                                          >
+                                            ⬆
+                                          </button>
+                                        </td>
+                                      )}
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+
+                            {/* Мобильный — карточки */}
+                            <div className="cat-cards">
+                              {c.rows.map((r: any) => (
+                                <div className="pos-block" key={r.positionId}>
+                                  <div className="pos-head">
+                                    <span className="pos-name">{r.displayName}</span>
+                                    <span className="pos-total">{fmt(r.total)}</span>
                                   </div>
-                                )}
-                              </div>
-                            ))}
+                                  <div className="pos-chips">
+                                    {cols
+                                      .filter((k) => r.byBucket[k])
+                                      .map((k) => (
+                                        <span className="chip" key={k}>
+                                          <span className="chip-dot" style={{ background: BUCKET_META[k].color }} />
+                                          {BUCKET_META[k].label}: <b>{fmt(r.byBucket[k])}</b>
+                                        </span>
+                                      ))}
+                                  </div>
+                                  {isWell && (
+                                    <div className="pos-actions">
+                                      <button
+                                        className="btn ghost sm"
+                                        disabled={!r.byBucket.WELLHEAD}
+                                        onClick={() =>
+                                          setTransfer({ siteId: s.id, siteName: s.name, positionId: r.positionId, displayName: r.displayName, direction: 'in', max: r.byBucket.WELLHEAD })
+                                        }
+                                      >
+                                        ⬇ Спуск
+                                      </button>
+                                      <button
+                                        className="btn ghost sm"
+                                        disabled={!r.byBucket.INWELL}
+                                        onClick={() =>
+                                          setTransfer({ siteId: s.id, siteName: s.name, positionId: r.positionId, displayName: r.displayName, direction: 'out', max: r.byBucket.INWELL })
+                                        }
+                                      >
+                                        ⬆ Подъём
+                                      </button>
+                                    </div>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
                           </div>
                         ))}
                     </div>
