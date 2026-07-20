@@ -20,7 +20,11 @@
 html, body { margin: 0; padding: 0; }
 body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Arial, sans-serif;
-  background: var(--bg);
+  background:
+    radial-gradient(1000px 700px at 10% -5%, rgba(255, 255, 255, 0.9), transparent 60%),
+    radial-gradient(900px 800px at 100% 100%, rgba(214, 199, 196, 0.5), transparent 55%),
+    linear-gradient(155deg, #f5f0ef 0%, #efe8e7 45%, #e6dddb 100%);
+  background-attachment: fixed;
   color: var(--text);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -48,13 +52,14 @@ body {
 .err-box { background: #fef2f2; color: var(--red); border: 1px solid #fecaca; border-radius: 10px; padding: 14px 16px; font-size: 14px; margin-bottom: 16px; }
 
 /* ---------- Каркас: сайдбар + основная область ---------- */
-.app-shell { display: flex; min-height: 100vh; background: var(--bg); }
+.app-shell { display: flex; min-height: 100vh; background: transparent; }
 .sidebar {
   width: 236px; flex: none;
   background: rgba(255, 255, 255, 0.5);
   backdrop-filter: blur(16px) saturate(1.4);
   -webkit-backdrop-filter: blur(16px) saturate(1.4);
   border-right: 1px solid rgba(255, 255, 255, 0.6);
+  box-shadow: 1px 0 30px rgba(31, 34, 51, .05);
   display: flex; flex-direction: column; padding: 14px 12px; position: sticky; top: 0; height: 100vh;
   transition: transform .25s ease;
 }
@@ -88,8 +93,8 @@ main.content { width: 100%; max-width: 1000px; margin: 0; padding: 18px 32px 56p
   backdrop-filter: blur(14px) saturate(1.4);
   -webkit-backdrop-filter: blur(14px) saturate(1.4);
   border: 1px solid rgba(255, 255, 255, 0.65);
-  border-radius: 12px; padding: 18px 20px; margin-bottom: 16px;
-  box-shadow: 0 1px 2px rgba(16, 24, 40, .03), 0 10px 30px rgba(16, 24, 40, .05);
+  border-radius: 14px; padding: 18px 20px; margin-bottom: 16px;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 14px 28px -8px rgba(31, 34, 51, .14), 0 34px 60px -20px rgba(31, 34, 51, .12);
 }
 .card h3 { margin: 0 0 14px; font-size: 15px; font-weight: 600; }
 .btn { background: #111; color: #fff; border: none; border-radius: 8px; padding: 8px 14px; font-weight: 550; font-size: 13.5px; cursor: pointer; font-family: inherit; }
@@ -122,8 +127,8 @@ select { padding: 7px 10px; border: 1px solid var(--border-2); border-radius: 8p
   backdrop-filter: blur(14px) saturate(1.4);
   -webkit-backdrop-filter: blur(14px) saturate(1.4);
   border: 1px solid rgba(255, 255, 255, 0.6);
-  border-radius: 12px; padding: 15px 17px;
-  box-shadow: 0 1px 2px rgba(16, 24, 40, .03), 0 8px 24px rgba(16, 24, 40, .04);
+  border-radius: 14px; padding: 15px 17px;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 10px 22px -8px rgba(31, 34, 51, .13), 0 24px 44px -18px rgba(31, 34, 51, .1);
 }
 .stat .l { font-size: 12.5px; color: var(--muted); font-weight: 500; }
 .stat .v { font-size: 25px; font-weight: 650; margin-top: 8px; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
