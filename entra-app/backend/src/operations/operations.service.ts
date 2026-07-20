@@ -175,9 +175,11 @@ export class OperationsService {
 
   /** Списание: единицы уходят из учёта. Пишется операция WRITEOFF, общий остаток уменьшается. */
   async writeoff(dto: WriteoffDto, actor: Actor) {
-    const { positionId, siteId, bucket, comment } = dto;
+    const { positionId, siteId, bucket } = dto;
     const quantity = Math.trunc(Number(dto.quantity));
+    const reason = (dto.comment || '').trim();
     if (!quantity || quantity <= 0) throw new BadRequestException('Количество должно быть больше 0');
+    if (!reason) throw new BadRequestException('Укажите причину списания');
     if (!BUCKETS.includes(bucket)) throw new BadRequestException('Неверная локация (bucket)');
     await this.assertRefs(positionId, [siteId]);
 
@@ -191,7 +193,7 @@ export class OperationsService {
           fromBucket: bucket,
           quantity,
           userEmail: actor.email,
-          comment: comment || 'Списание',
+          comment: reason,
         },
       });
     });

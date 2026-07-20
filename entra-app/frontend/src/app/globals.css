@@ -152,6 +152,7 @@ textarea { min-height: 74px; resize: vertical; width: 100%; }
 .tag.move { background: #eef2ff; color: #4f46e5; }
 .tag.adjust { background: #fef3c7; color: var(--amber); }
 .tag.initial { background: #ecfdf5; color: var(--green); }
+.tag.writeoff { background: #fee2e2; color: #b91c1c; }
 .tag.reversal { background: #fef2f2; color: var(--red); }
 .msg-ok { color: var(--green); font-weight: 600; font-size: 13.5px; }
 .msg-err { color: var(--red); font-weight: 600; font-size: 13.5px; }

@@ -49,7 +49,7 @@ export default function WriteoffPanel({ onDone }: { onDone: () => void }) {
   const selected = useMemo(() => stock.find((s) => `${s.siteId}|${s.bucket}` === cell), [stock, cell]);
   const available = selected?.quantity ?? 0;
   const qn = Math.trunc(Number(qty)) || 0;
-  const canSubmit = !!positionId && !!selected && qn > 0 && qn <= available && !busy;
+  const canSubmit = !!positionId && !!selected && qn > 0 && qn <= available && !!comment.trim() && !busy;
 
   const submit = async () => {
     if (!selected) return;
@@ -61,7 +61,7 @@ export default function WriteoffPanel({ onDone }: { onDone: () => void }) {
         siteId: selected.siteId,
         bucket: selected.bucket,
         quantity: qn,
-        comment: comment.trim() || undefined,
+        comment: comment.trim(),
       });
       setMsg({ ok: true, text: `Списано ${fmt(qn)} ед.` });
       setQty('');
@@ -143,7 +143,7 @@ export default function WriteoffPanel({ onDone }: { onDone: () => void }) {
             />
           </div>
           <div className="field" style={{ gridColumn: 'span 2' }}>
-            <label>Причина списания (необязательно)</label>
+            <label>Причина списания <span style={{ color: 'var(--red)' }}>*</span></label>
             <input
               type="text"
               className="full"

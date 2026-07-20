@@ -17,6 +17,7 @@ const TYPE_META: Record<string, { label: string; cls: string }> = {
   MOVE: { label: 'Перемещение', cls: 'move' },
   ADJUST: { label: 'Корректировка', cls: 'adjust' },
   INVENTORY: { label: 'Инвентаризация', cls: 'adjust' },
+  WRITEOFF: { label: 'Списание', cls: 'writeoff' },
   REVERSAL: { label: 'Откат', cls: 'reversal' },
 };
 
