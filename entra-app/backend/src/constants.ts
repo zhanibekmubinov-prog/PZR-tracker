@@ -38,6 +38,7 @@ export const OperationType = {
   MOVE: 'MOVE',
   ADJUST: 'ADJUST',
   INVENTORY: 'INVENTORY',
+  WRITEOFF: 'WRITEOFF',
   REVERSAL: 'REVERSAL',
 } as const;
 export type OperationType = (typeof OperationType)[keyof typeof OperationType];

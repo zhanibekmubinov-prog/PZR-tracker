@@ -27,6 +27,14 @@ export interface WellTransferDto {
   comment?: string;
 }
 
+export interface WriteoffDto {
+  positionId: string;
+  siteId: string;
+  bucket: string;
+  quantity: number;
+  comment?: string;
+}
+
 // Порядок автоматического списания у объекта-источника: устье → база → месторождение → в скважине.
 // Брак/ремонт (SPECIAL) обычными перемещениями не трогаем.
 const SOURCE_ORDER: string[] = [Bucket.WELLHEAD, Bucket.BASE, Bucket.FIELD, Bucket.INWELL];
@@ -165,6 +173,30 @@ export class OperationsService {
     });
   }
 
+  /** Списание: единицы уходят из учёта. Пишется операция WRITEOFF, общий остаток уменьшается. */
+  async writeoff(dto: WriteoffDto, actor: Actor) {
+    const { positionId, siteId, bucket, comment } = dto;
+    const quantity = Math.trunc(Number(dto.quantity));
+    if (!quantity || quantity <= 0) throw new BadRequestException('Количество должно быть больше 0');
+    if (!BUCKETS.includes(bucket)) throw new BadRequestException('Неверная локация (bucket)');
+    await this.assertRefs(positionId, [siteId]);
+
+    return this.prisma.$transaction(async (tx) => {
+      await this.changeStock(tx, siteId, positionId, bucket, -quantity);
+      return tx.operation.create({
+        data: {
+          type: OperationType.WRITEOFF,
+          positionId,
+          fromSiteId: siteId,
+          fromBucket: bucket,
+          quantity,
+          userEmail: actor.email,
+          comment: comment || 'Списание',
+        },
+      });
+    });
+  }
+
   /** Создать новый объект (по умолчанию — скважина). */
   async createSite(name: string, type?: string, districtId?: string | null) {
     const clean = (name || '').trim();
@@ -224,6 +256,9 @@ export class OperationsService {
       if (op.type === OperationType.MOVE && op.fromSiteId && op.toSiteId) {
         await this.changeStock(tx, op.fromSiteId, op.positionId, op.fromBucket!, op.quantity);
         await this.changeStock(tx, op.toSiteId, op.positionId, op.toBucket!, -op.quantity);
+      } else if (op.type === OperationType.WRITEOFF && op.fromSiteId) {
+        // Списание — вернуть единицы обратно на ту же локацию
+        await this.changeStock(tx, op.fromSiteId, op.positionId, op.fromBucket!, op.quantity);
       } else if (op.toSiteId) {
         // INITIAL / IMPORT / ADJUST — вычесть внесённое изменение из приёмника
         await this.changeStock(tx, op.toSiteId, op.positionId, op.toBucket!, -op.quantity);

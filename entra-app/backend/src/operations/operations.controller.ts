@@ -10,6 +10,7 @@ import {
   MoveDto,
   OperationsService,
   WellTransferDto,
+  WriteoffDto,
 } from './operations.service';
 
 @UseGuards(AuthGuard)
@@ -57,6 +58,14 @@ export class OperationsController {
   @Roles(Role.ADMINISTRATOR, Role.OPERATOR)
   createSite(@Body() body: { name: string; type?: string; districtId?: string | null }) {
     return this.ops.createSite(body.name, body.type, body.districtId);
+  }
+
+  /** Списание — единицы уходят из учёта (Оператор/Администратор). */
+  @Post('writeoff')
+  @UseGuards(RolesGuard)
+  @Roles(Role.ADMINISTRATOR, Role.OPERATOR)
+  writeoff(@Body() dto: WriteoffDto, @CurrentUser() user: { email: string }) {
+    return this.ops.writeoff(dto, user);
   }
 
   /** Корректировка остатка (Оператор/Администратор). */

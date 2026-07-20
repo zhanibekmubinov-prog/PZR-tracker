@@ -8,6 +8,7 @@ import SitesPanel from '@/components/SitesPanel';
 import SettingsPanel from '@/components/SettingsPanel';
 import ReportsPanel from '@/components/ReportsPanel';
 import UsersPanel from '@/components/UsersPanel';
+import WriteoffPanel from '@/components/WriteoffPanel';
 
 const fmt = (n: number) => (n || 0).toLocaleString('ru-RU');
 
@@ -32,6 +33,7 @@ const OP_LABEL: Record<string, string> = {
   MOVE: 'Перемещение',
   ADJUST: 'Корректировка',
   INVENTORY: 'Инвентаризация',
+  WRITEOFF: 'Списание',
   REVERSAL: 'Откат',
 };
 const PALETTE = ['#0d6efd', '#e8850c', '#1a9d5a', '#8e44ad', '#0aa2c0', '#e0a800', '#d33a3a'];
@@ -117,6 +119,7 @@ const NAV: { key: string; label: string; icon: string }[] = [
   { key: 'sites', label: 'Объекты', icon: '◎' },
   { key: 'nomen', label: 'Номенклатура', icon: '▤' },
   { key: 'move', label: 'Перемещение', icon: '⇄' },
+  { key: 'writeoff', label: 'Списание', icon: '⊖' },
   { key: 'journal', label: 'Журнал', icon: '❏' },
   { key: 'reports', label: 'Отчёты', icon: '◪' },
   { key: 'users', label: 'Пользователи', icon: '◍' },
@@ -125,7 +128,7 @@ const NAV: { key: string; label: string; icon: string }[] = [
 
 export default function InventoryPage() {
   const [tab, setTab] = useState<
-    'dash' | 'sites' | 'nomen' | 'move' | 'journal' | 'reports' | 'users' | 'settings'
+    'dash' | 'sites' | 'nomen' | 'move' | 'writeoff' | 'journal' | 'reports' | 'users' | 'settings'
   >('dash');
   const [dash, setDash] = useState<any>(null);
   const [sites, setSites] = useState<any[]>([]);
@@ -327,6 +330,8 @@ export default function InventoryPage() {
         )}
 
         {tab === 'move' && <MovePanel onDone={reload} />}
+
+        {tab === 'writeoff' && <WriteoffPanel onDone={reload} />}
 
         {tab === 'journal' && <JournalPanel canReverse onDone={reload} />}
 
