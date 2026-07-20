@@ -1,17 +1,17 @@
 :root {
   --brand: #0a4fb8;
   --brand-2: #0d6efd;
-  --bg: #ffffff;
-  --canvas: #f5f5f4;
-  --sidebar: #fbfbfa;
+  --bg: #f2edec;
+  --canvas: #ede7e6;
+  --sidebar: #f6f1f0;
   --panel: #ffffff;
   --border: #ececec;
   --border-2: #e2e2e2;
   --text: #191919;
   --muted: #8a8f98;
   --muted-2: #aeb2b8;
-  --hover: #f4f4f3;
-  --active: #eeeeee;
+  --hover: #ece5e3;
+  --active: #e8e0de;
   --red: #dc2626;
   --green: #15803d;
   --amber: #b45309;
