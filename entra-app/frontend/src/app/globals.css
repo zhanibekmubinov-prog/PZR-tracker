@@ -80,6 +80,12 @@ body {
 .side-ic { width: 18px; text-align: center; font-size: 15px; opacity: .85; }
 .side-foot { margin-top: auto; padding: 8px 4px 2px; }
 .role-pill { display: inline-block; font-size: 11px; font-weight: 600; color: var(--muted); background: var(--hover); border: 1px solid var(--border); border-radius: 20px; padding: 3px 10px; }
+.lang-switch { display: inline-flex; border: 1px solid var(--border-2); border-radius: 8px; overflow: hidden; margin-bottom: 10px; background: rgba(255,255,255,0.5); }
+.lang-btn { background: none; border: none; padding: 5px 10px; font-size: 11.5px; font-weight: 600; color: var(--muted); cursor: pointer; border-right: 1px solid var(--border); font-family: inherit; }
+.lang-btn:last-child { border-right: none; }
+.lang-btn:hover { background: var(--hover); color: var(--text); }
+.lang-btn.active { background: #111; color: #fff; }
+.side-foot { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 
 .main-col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .topbar { width: 100%; max-width: 1040px; margin: 0 auto; padding: 26px 32px 4px; }

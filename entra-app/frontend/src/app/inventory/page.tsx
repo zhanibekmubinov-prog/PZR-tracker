@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/apiClient';
-import { APP_NAME } from '@/authConfig';
+import { useI18n, LANGS } from '@/lib/i18n';
 import MovePanel from '@/components/MovePanel';
 import JournalPanel from '@/components/JournalPanel';
 import SitesPanel from '@/components/SitesPanel';
@@ -57,6 +57,7 @@ function Bars({ items }: { items: { label: string; value: number; color?: string
 }
 
 function Donut({ items }: { items: { label: string; value: number; color: string }[] }) {
+  const { t } = useI18n();
   const total = items.reduce((a, i) => a + i.value, 0);
   const R = 58;
   const C = 2 * Math.PI * R;
@@ -91,7 +92,7 @@ function Donut({ items }: { items: { label: string; value: number; color: string
           {fmt(total)}
         </text>
         <text x={78} y={96} textAnchor="middle" fontSize={12} fill="var(--muted)">
-          всего
+          {t('common.total').toLowerCase()}
         </text>
       </svg>
       <div style={{ flex: 1, minWidth: 170 }}>
@@ -127,6 +128,7 @@ const NAV: { key: string; label: string; icon: string }[] = [
 ];
 
 export default function InventoryPage() {
+  const { t, lang, setLang } = useI18n();
   const [tab, setTab] = useState<
     'dash' | 'sites' | 'nomen' | 'move' | 'writeoff' | 'journal' | 'reports' | 'users' | 'settings'
   >('dash');
@@ -191,7 +193,7 @@ export default function InventoryPage() {
   if (err && !dash)
     return (
       <div className="content">
-        <div className="err-box">Ошибка: {err}. Убедитесь, что backend запущен (http://localhost:4000).</div>
+        <div className="err-box">{err}. {t('dash.errorHint')}</div>
       </div>
     );
   if (!dash)
@@ -200,18 +202,16 @@ export default function InventoryPage() {
         <div style={{ fontSize: 28 }}>⏳</div>
         {waking ? (
           <>
-            <div style={{ fontWeight: 600 }}>База просыпается, подождите…</div>
-            <div style={{ fontSize: 13 }}>
-              Бесплатная база засыпает при простое и включается за 30–60 секунд. Загрузка начнётся автоматически.
-            </div>
+            <div style={{ fontWeight: 600 }}>{t('dash.waking')}</div>
+            <div style={{ fontSize: 13 }}>{t('dash.wakingHint')}</div>
           </>
         ) : (
-          <div>Загрузка данных…</div>
+          <div>{t('common.loadingData')}</div>
         )}
       </div>
     );
 
-  const activeLabel = NAV.find((n) => n.key === tab)?.label || '';
+  const activeLabel = t('nav.' + tab);
 
   return (
     <>
@@ -233,12 +233,23 @@ export default function InventoryPage() {
                 }}
               >
                 <span className="side-ic">{n.icon}</span>
-                <span>{n.label}</span>
+                <span>{t('nav.' + n.key)}</span>
               </button>
             ))}
           </nav>
           <div className="side-foot">
-            <span className="role-pill">Режим разработки</span>
+            <div className="lang-switch">
+              {LANGS.map((l) => (
+                <button
+                  key={l.key}
+                  className={'lang-btn' + (lang === l.key ? ' active' : '')}
+                  onClick={() => setLang(l.key)}
+                >
+                  {l.label}
+                </button>
+              ))}
+            </div>
+            <span className="role-pill">{t('dev.mode')}</span>
           </div>
         </aside>
 
@@ -250,7 +261,7 @@ export default function InventoryPage() {
           </div>
           <header className="topbar">
             <div className="crumbs">
-              <span className="crumb-org">{APP_NAME}</span>
+              <span className="crumb-org">{t('app.name')}</span>
               <h1 className="crumb-title">{activeLabel}</h1>
             </div>
           </header>
@@ -260,7 +271,7 @@ export default function InventoryPage() {
           <>
             {dash.alerts?.length > 0 && (
               <div className="card" style={{ borderLeft: '4px solid var(--red)' }}>
-                <h3 style={{ color: 'var(--red)', margin: 0 }}>🔔 Предупреждения ({dash.alerts.length})</h3>
+                <h3 style={{ color: 'var(--red)', margin: 0 }}>{t('dash.warnings')} ({dash.alerts.length})</h3>
                 <div style={{ marginTop: 8 }}>
                   {dash.alerts.map((a: any, i: number) => (
                     <div
@@ -274,37 +285,37 @@ export default function InventoryPage() {
               </div>
             )}
             <div className="cards">
-              <div className="stat accent"><div className="l">Всего оборудования</div><div className="v">{fmt(dash.total)}</div></div>
-              <div className="stat"><div className="l">Всего НКТ</div><div className="v">{fmt(dash.byCategory.NKT)}</div></div>
-              <div className="stat"><div className="l">Всего пакеров</div><div className="v">{fmt(dash.byCategory.PACKER)}</div></div>
-              <div className="stat"><div className="l">Всего АГРП</div><div className="v">{fmt(dash.byCategory.AGRP)}</div></div>
-              <div className="stat"><div className="l">🟢 На базе</div><div className="v">{fmt(dash.byBucket.BASE)}</div></div>
-              <div className="stat"><div className="l">🟡 На месторождении</div><div className="v">{fmt(dash.byBucket.FIELD)}</div></div>
-              <div className="stat"><div className="l">🔵 В устье</div><div className="v">{fmt(dash.byBucket.WELLHEAD)}</div></div>
-              <div className="stat"><div className="l">🔵 В скважине</div><div className="v">{fmt(dash.byBucket.INWELL)}</div></div>
-              <div className="stat red"><div className="l">🔴 Брак (НКТ)</div><div className="v">{fmt(dash.defectNkt)}</div></div>
-              <div className="stat amber"><div className="l">🟠 Ремонт (пакеры)</div><div className="v">{fmt(dash.repairPackers)}</div></div>
-              <div className="stat amber"><div className="l">🟠 Ремонт (АГРП)</div><div className="v">{fmt(dash.repairAgrp)}</div></div>
+              <div className="stat accent"><div className="l">{t('dash.totalEquipment')}</div><div className="v">{fmt(dash.total)}</div></div>
+              <div className="stat"><div className="l">{t('dash.totalNkt')}</div><div className="v">{fmt(dash.byCategory.NKT)}</div></div>
+              <div className="stat"><div className="l">{t('dash.totalPackers')}</div><div className="v">{fmt(dash.byCategory.PACKER)}</div></div>
+              <div className="stat"><div className="l">{t('dash.totalAgrp')}</div><div className="v">{fmt(dash.byCategory.AGRP)}</div></div>
+              <div className="stat"><div className="l">{t('dash.onBase')}</div><div className="v">{fmt(dash.byBucket.BASE)}</div></div>
+              <div className="stat"><div className="l">{t('dash.atField')}</div><div className="v">{fmt(dash.byBucket.FIELD)}</div></div>
+              <div className="stat"><div className="l">{t('dash.atWellhead')}</div><div className="v">{fmt(dash.byBucket.WELLHEAD)}</div></div>
+              <div className="stat"><div className="l">{t('dash.inWell')}</div><div className="v">{fmt(dash.byBucket.INWELL)}</div></div>
+              <div className="stat red"><div className="l">{t('dash.defectNkt')}</div><div className="v">{fmt(dash.defectNkt)}</div></div>
+              <div className="stat amber"><div className="l">{t('dash.repairPackers')}</div><div className="v">{fmt(dash.repairPackers)}</div></div>
+              <div className="stat amber"><div className="l">{t('dash.repairAgrp')}</div><div className="v">{fmt(dash.repairAgrp)}</div></div>
             </div>
 
             <div className="card">
-              <h3>🧰 Распределение по категориям</h3>
+              <h3>{t('dash.byCategory')}</h3>
               <Donut
                 items={[
-                  { label: 'НКТ', value: dash.byCategory.NKT, color: '#0d6efd' },
-                  { label: 'Пакеры', value: dash.byCategory.PACKER, color: '#8e44ad' },
-                  { label: 'АГРП', value: dash.byCategory.AGRP, color: '#1a9d5a' },
+                  { label: t('cat.NKT'), value: dash.byCategory.NKT, color: '#0d6efd' },
+                  { label: t('cat.PACKER'), value: dash.byCategory.PACKER, color: '#8e44ad' },
+                  { label: t('cat.AGRP'), value: dash.byCategory.AGRP, color: '#1a9d5a' },
                 ]}
               />
             </div>
 
             <div className="card">
-              <h3>📍 Распределение по районам</h3>
+              <h3>{t('dash.byDistrict')}</h3>
               <Bars items={dash.byDistrict.map((d: any, i: number) => ({ label: d.district, value: d.quantity, color: PALETTE[i % PALETTE.length] }))} />
             </div>
             <div className="card">
-              <h3>🚩 Распределение по местонахождению</h3>
-              <Bars items={Object.keys(BUCKET_LABEL).map((k) => ({ label: BUCKET_LABEL[k], value: dash.byBucket[k], color: BUCKET_COLOR[k] }))} />
+              <h3>{t('dash.byLocation')}</h3>
+              <Bars items={Object.keys(BUCKET_LABEL).map((k) => ({ label: t('bucket.' + k), value: dash.byBucket[k], color: BUCKET_COLOR[k] }))} />
             </div>
           </>
         )}
@@ -313,13 +324,13 @@ export default function InventoryPage() {
 
         {tab === 'nomen' && (
           <div className="card">
-            <h3>📦 Номенклатура — нажмите позицию для карточки</h3>
+            <h3>{t('nomen.hint')}</h3>
             <table>
-              <thead><tr><th>Категория</th><th>Позиция</th><th style={{ textAlign: 'right' }}>Всего</th></tr></thead>
+              <thead><tr><th>{t('common.category')}</th><th>{t('common.position')}</th><th style={{ textAlign: 'right' }}>{t('common.total')}</th></tr></thead>
               <tbody>
                 {positions.filter((p) => p.total > 0).map((p) => (
                   <tr key={p.id} style={{ cursor: 'pointer' }} onClick={() => openCard(p.id)}>
-                    <td className="muted">{CAT_LABEL[p.category]}</td>
+                    <td className="muted">{t('cat.' + p.category)}</td>
                     <td style={{ fontWeight: 600, color: 'var(--brand-2)' }}>{p.displayName}</td>
                     <td style={{ textAlign: 'right', fontWeight: 700 }}>{fmt(p.total)}</td>
                   </tr>
@@ -348,49 +359,49 @@ export default function InventoryPage() {
         <div className="imodal-bg" onClick={() => setCard(null)}>
           <div className="imodal" onClick={(e) => e.stopPropagation()}>
             {card.loading ? (
-              <div style={{ padding: 30 }} className="muted">Загрузка карточки…</div>
+              <div style={{ padding: 30 }} className="muted">{t('card.loading')}</div>
             ) : (
               <>
                 <div className="imodal-head">
                   <div>
-                    <div className="muted" style={{ fontSize: 12.5 }}>{CAT_LABEL[card.position.category]}</div>
+                    <div className="muted" style={{ fontSize: 12.5 }}>{t('cat.' + card.position.category)}</div>
                     <h3 style={{ margin: '2px 0' }}>{card.position.displayName}</h3>
                   </div>
                   <button className="btn light" style={{ background: '#eee', color: '#333' }} onClick={() => setCard(null)}>✕</button>
                 </div>
                 <div className="imodal-body">
-                  <div className="big-total">Всего: <b>{fmt(card.total)}</b> шт</div>
+                  <div className="big-total">{t('card.total')}: <b>{fmt(card.total)}</b> {t('card.pcs')}</div>
 
-                  <h4>По местонахождению</h4>
+                  <h4>{t('card.byLocation')}</h4>
                   {Object.keys(BUCKET_LABEL).map((k) => (
                     <div className="brk-row" key={k}>
-                      <span><span className="idot" style={{ background: BUCKET_COLOR[k] }} />{BUCKET_LABEL[k]}</span>
+                      <span><span className="idot" style={{ background: BUCKET_COLOR[k] }} />{t('bucket.' + k)}</span>
                       <b>{fmt(card.byBucket[k])}</b>
                     </div>
                   ))}
 
-                  <h4 style={{ marginTop: 16 }}>По объектам</h4>
+                  <h4 style={{ marginTop: 16 }}>{t('card.bySites')}</h4>
                   {card.bySite.length ? card.bySite.map((s: any, i: number) => (
                     <div className="brk-row" key={i}>
                       <span>{s.site} <span className="muted">· {s.district}</span></span>
                       <b>{fmt(s.quantity)}</b>
                     </div>
-                  )) : <div className="muted">Нет остатков</div>}
+                  )) : <div className="muted">{t('card.noStock')}</div>}
 
-                  <h4 style={{ marginTop: 16 }}>История ({card.history.length})</h4>
+                  <h4 style={{ marginTop: 16 }}>{t('card.history')} ({card.history.length})</h4>
                   <div className="table-wrap">
                     <table>
-                      <thead><tr><th>Дата</th><th>Операция</th><th>Откуда → Куда</th><th style={{ textAlign: 'right' }}>Кол-во</th></tr></thead>
+                      <thead><tr><th>{t('card.date')}</th><th>{t('card.operation')}</th><th>{t('card.fromTo')}</th><th style={{ textAlign: 'right' }}>{t('card.qty')}</th></tr></thead>
                       <tbody>
                         {card.history.map((h: any) => (
                           <tr key={h.id}>
                             <td className="muted">{new Date(h.createdAt).toLocaleString('ru-RU')}</td>
-                            <td>{OP_LABEL[h.type] || h.type}</td>
+                            <td>{t('op.' + h.type)}</td>
                             <td className="muted">{h.from ? h.from + ' → ' : ''}{h.to || ''}</td>
                             <td style={{ textAlign: 'right', fontWeight: 700 }}>{fmt(h.quantity)}</td>
                           </tr>
                         ))}
-                        {card.history.length === 0 && <tr><td colSpan={4} className="muted" style={{ textAlign: 'center', padding: 16 }}>Нет операций</td></tr>}
+                        {card.history.length === 0 && <tr><td colSpan={4} className="muted" style={{ textAlign: 'center', padding: 16 }}>{t('card.noOps')}</td></tr>}
                       </tbody>
                     </table>
                   </div>

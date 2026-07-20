@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { PublicClientApplication } from '@azure/msal-browser';
 import { MsalProvider } from '@azure/msal-react';
 import { msalConfig } from '@/authConfig';
+import { I18nProvider } from '@/lib/i18n';
 
 const DEV_MODE = process.env.NEXT_PUBLIC_DEV_MODE === 'true';
 
@@ -38,6 +39,5 @@ function MsalWrapper({ children }: { children: React.ReactNode }) {
 
 export default function Providers({ children }: { children: React.ReactNode }) {
   // В режиме разработки MSAL не инициализируем — вход через Microsoft пропускается.
-  if (DEV_MODE) return <>{children}</>;
-  return <MsalWrapper>{children}</MsalWrapper>;
+  return <I18nProvider>{DEV_MODE ? <>{children}</> : <MsalWrapper>{children}</MsalWrapper>}</I18nProvider>;
 }
