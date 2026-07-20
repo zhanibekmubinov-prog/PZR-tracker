@@ -112,6 +112,17 @@ function Donut({ items }: { items: { label: string; value: number; color: string
   );
 }
 
+const NAV: { key: string; label: string; icon: string }[] = [
+  { key: 'dash', label: 'Дашборд', icon: '◧' },
+  { key: 'sites', label: 'Объекты', icon: '◎' },
+  { key: 'nomen', label: 'Номенклатура', icon: '▤' },
+  { key: 'move', label: 'Перемещение', icon: '⇄' },
+  { key: 'journal', label: 'Журнал', icon: '❏' },
+  { key: 'reports', label: 'Отчёты', icon: '◪' },
+  { key: 'users', label: 'Пользователи', icon: '◍' },
+  { key: 'settings', label: 'Настройки', icon: '⚙' },
+];
+
 export default function InventoryPage() {
   const [tab, setTab] = useState<
     'dash' | 'sites' | 'nomen' | 'move' | 'journal' | 'reports' | 'users' | 'settings'
@@ -196,27 +207,42 @@ export default function InventoryPage() {
       </div>
     );
 
+  const activeLabel = NAV.find((n) => n.key === tab)?.label || '';
+
   return (
     <>
-      <header className="appbar">
-        <img src="/cis-logo-white.svg" alt="Caspian Integrated Services" className="app-logo" />
-        <h2>{APP_NAME}</h2>
-        <div className="spacer" />
-        <span className="role-pill">Режим разработки</span>
-      </header>
+      <div className="app-shell">
+        <aside className="sidebar">
+          <div className="brand">
+            <span className="brand-logo">CIS</span>
+            <span className="brand-name">Caspian IS</span>
+          </div>
+          <nav className="side-nav">
+            {NAV.map((n) => (
+              <button
+                key={n.key}
+                className={'side-link' + (tab === n.key ? ' active' : '')}
+                onClick={() => setTab(n.key as typeof tab)}
+              >
+                <span className="side-ic">{n.icon}</span>
+                <span>{n.label}</span>
+              </button>
+            ))}
+          </nav>
+          <div className="side-foot">
+            <span className="role-pill">Режим разработки</span>
+          </div>
+        </aside>
 
-      <nav className="itabs">
-        <button className={tab === 'dash' ? 'active' : ''} onClick={() => setTab('dash')}>📊 Дашборд</button>
-        <button className={tab === 'sites' ? 'active' : ''} onClick={() => setTab('sites')}>🗺️ Объекты</button>
-        <button className={tab === 'nomen' ? 'active' : ''} onClick={() => setTab('nomen')}>📦 Номенклатура</button>
-        <button className={tab === 'move' ? 'active' : ''} onClick={() => setTab('move')}>🔄 Перемещение</button>
-        <button className={tab === 'journal' ? 'active' : ''} onClick={() => setTab('journal')}>📒 Журнал</button>
-        <button className={tab === 'reports' ? 'active' : ''} onClick={() => setTab('reports')}>📈 Отчёты</button>
-        <button className={tab === 'users' ? 'active' : ''} onClick={() => setTab('users')}>👥 Пользователи</button>
-        <button className={tab === 'settings' ? 'active' : ''} onClick={() => setTab('settings')}>⚙️ Настройки</button>
-      </nav>
+        <div className="main-col">
+          <header className="topbar">
+            <div className="crumbs">
+              <span className="crumb-org">{APP_NAME}</span>
+              <h1 className="crumb-title">{activeLabel}</h1>
+            </div>
+          </header>
 
-      <main className="content">
+          <main className="content">
         {tab === 'dash' && (
           <>
             {dash.alerts?.length > 0 && (
@@ -299,7 +325,9 @@ export default function InventoryPage() {
         {tab === 'users' && <UsersPanel />}
 
         {tab === 'settings' && <SettingsPanel onDone={reload} />}
-      </main>
+          </main>
+        </div>
+      </div>
 
       {card && (
         <div className="imodal-bg" onClick={() => setCard(null)}>
