@@ -133,6 +133,7 @@ export default function InventoryPage() {
   const [card, setCard] = useState<any>(null);
   const [err, setErr] = useState('');
   const [waking, setWaking] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const reload = useCallback(() => {
     return Promise.all([apiFetch('/dashboard'), apiFetch('/sites'), apiFetch('/positions')])
@@ -212,17 +213,21 @@ export default function InventoryPage() {
   return (
     <>
       <div className="app-shell">
-        <aside className="sidebar">
+        {menuOpen && <div className="side-overlay" onClick={() => setMenuOpen(false)} />}
+        <aside className={'sidebar' + (menuOpen ? ' open' : '')}>
           <div className="brand">
             <span className="brand-logo">CIS</span>
-            <span className="brand-name">Caspian IS</span>
+            <span className="brand-name">Caspian Integrated Services</span>
           </div>
           <nav className="side-nav">
             {NAV.map((n) => (
               <button
                 key={n.key}
                 className={'side-link' + (tab === n.key ? ' active' : '')}
-                onClick={() => setTab(n.key as typeof tab)}
+                onClick={() => {
+                  setTab(n.key as typeof tab);
+                  setMenuOpen(false);
+                }}
               >
                 <span className="side-ic">{n.icon}</span>
                 <span>{n.label}</span>
@@ -235,6 +240,11 @@ export default function InventoryPage() {
         </aside>
 
         <div className="main-col">
+          <div className="mobile-bar">
+            <button className="burger" aria-label="Меню" onClick={() => setMenuOpen(true)}>☰</button>
+            <span className="brand-logo">CIS</span>
+            <span className="mobile-title">{activeLabel}</span>
+          </div>
           <header className="topbar">
             <div className="crumbs">
               <span className="crumb-org">{APP_NAME}</span>
