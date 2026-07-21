@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/apiClient';
-import { useI18n, LANGS } from '@/lib/i18n';
+import { useI18n } from '@/lib/i18n';
 import MovePanel from '@/components/MovePanel';
 import JournalPanel from '@/components/JournalPanel';
 import SitesPanel from '@/components/SitesPanel';
@@ -128,7 +128,7 @@ const NAV: { key: string; label: string; icon: string }[] = [
 ];
 
 export default function InventoryPage() {
-  const { t, lang, setLang } = useI18n();
+  const { t } = useI18n();
   const [tab, setTab] = useState<
     'dash' | 'sites' | 'nomen' | 'move' | 'writeoff' | 'journal' | 'reports' | 'users' | 'settings'
   >('dash');
@@ -238,17 +238,6 @@ export default function InventoryPage() {
             ))}
           </nav>
           <div className="side-foot">
-            <div className="lang-switch">
-              {LANGS.map((l) => (
-                <button
-                  key={l.key}
-                  className={'lang-btn' + (lang === l.key ? ' active' : '')}
-                  onClick={() => setLang(l.key)}
-                >
-                  {l.label}
-                </button>
-              ))}
-            </div>
             <span className="role-pill">{t('dev.mode')}</span>
           </div>
         </aside>
