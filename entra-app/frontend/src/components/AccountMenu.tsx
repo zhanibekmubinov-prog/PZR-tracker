@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useMsal } from '@azure/msal-react';
 import { apiFetch } from '@/lib/apiClient';
 
@@ -110,7 +111,8 @@ function AccountInner({ logout }: { logout: (() => void) | null }) {
         <span className="acct-caret" aria-hidden>{open ? '▾' : '▴'}</span>
       </button>
 
-      {profileOpen && (
+      {profileOpen && typeof document !== 'undefined' &&
+        createPortal(
         <div className="imodal-bg" onClick={() => setProfileOpen(false)}>
           <div className="imodal" style={{ maxWidth: 460 }} onClick={(e) => e.stopPropagation()}>
             <div className="imodal-head">
@@ -156,7 +158,8 @@ function AccountInner({ logout }: { logout: (() => void) | null }) {
               )}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );
