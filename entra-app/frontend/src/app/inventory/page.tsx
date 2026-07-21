@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/apiClient';
 import { useI18n } from '@/lib/i18n';
+import AccountMenu from '@/components/AccountMenu';
 import MovePanel from '@/components/MovePanel';
 import JournalPanel from '@/components/JournalPanel';
 import SitesPanel from '@/components/SitesPanel';
@@ -238,7 +239,7 @@ export default function InventoryPage() {
             ))}
           </nav>
           <div className="side-foot">
-            <span className="role-pill">{t('dev.mode')}</span>
+            <AccountMenu />
           </div>
         </aside>
 

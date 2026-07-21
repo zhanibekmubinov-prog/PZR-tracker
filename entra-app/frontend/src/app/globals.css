@@ -144,13 +144,53 @@ body {
 .side-link.active { background: var(--active); color: var(--text); font-weight: 600; }
 .side-ic { width: 18px; text-align: center; font-size: 15px; opacity: .85; }
 .side-foot { margin-top: auto; padding: 8px 4px 2px; }
-.role-pill { display: inline-block; font-size: 11px; font-weight: 600; color: var(--muted); background: var(--hover); border: 1px solid var(--border); border-radius: 20px; padding: 3px 10px; }
-.lang-switch { display: inline-flex; border: 1px solid var(--border-2); border-radius: 8px; overflow: hidden; margin-bottom: 10px; background: rgba(255,255,255,0.5); }
-.lang-btn { background: none; border: none; padding: 5px 10px; font-size: 11.5px; font-weight: 600; color: var(--muted); cursor: pointer; border-right: 1px solid var(--border); font-family: inherit; }
-.lang-btn:last-child { border-right: none; }
-.lang-btn:hover { background: var(--hover); color: var(--text); }
-.lang-btn.active { background: #111; color: #fff; }
-.side-foot { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+
+/* ---------- Блок аккаунта в сайдбаре ---------- */
+.acct { position: relative; }
+.acct-btn {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  background: rgba(255,255,255,0.45); border: 1px solid var(--border);
+  border-radius: 12px; padding: 8px 10px; cursor: pointer; font-family: inherit; text-align: left;
+  transition: background .12s ease;
+}
+.acct-btn:hover { background: rgba(255,255,255,0.75); }
+.acct-ava {
+  flex: none; width: 32px; height: 32px; border-radius: 50%; object-fit: cover;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: linear-gradient(160deg, #12386a, #0b2545); color: #fff;
+  font-size: 12px; font-weight: 700; letter-spacing: .3px;
+}
+.acct-ava.lg { width: 44px; height: 44px; font-size: 15px; }
+.acct-ava.xl { width: 60px; height: 60px; font-size: 20px; }
+.acct-name { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acct-caret { flex: none; font-size: 10px; color: var(--muted); }
+
+.acct-pop {
+  position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); z-index: 60;
+  background: linear-gradient(160deg, rgba(255,255,255,0.9) 0%, rgba(255,255,255,0.72) 100%);
+  backdrop-filter: blur(24px) saturate(1.8); -webkit-backdrop-filter: blur(24px) saturate(1.8);
+  border: 1px solid rgba(255,255,255,0.8); border-radius: 14px; padding: 6px;
+  box-shadow: 0 20px 44px rgba(10,12,20,.28), inset 0 1px 0 rgba(255,255,255,.9);
+}
+.acct-pop-head { display: flex; align-items: center; gap: 10px; padding: 8px 8px 10px; border-bottom: 1px solid var(--border); margin-bottom: 6px; }
+.acct-pop-info { min-width: 0; }
+.acct-fullname { font-size: 13.5px; font-weight: 700; color: var(--text); word-break: break-word; }
+.acct-email { font-size: 11.5px; color: var(--muted); word-break: break-all; margin: 1px 0 4px; }
+.acct-role { display: inline-block; font-size: 10.5px; font-weight: 600; color: #12386a; background: rgba(18,56,106,.1); border-radius: 10px; padding: 2px 8px; }
+.acct-item {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  background: none; border: none; border-radius: 9px; padding: 9px 10px;
+  font-family: inherit; font-size: 13px; color: var(--text); cursor: pointer; text-align: left;
+}
+.acct-item:hover { background: var(--hover); }
+.acct-item.danger { color: var(--red); }
+.acct-item.danger:hover { background: rgba(220,53,69,.1); }
+.acct-item-ic { width: 16px; text-align: center; opacity: .8; }
+
+.acct-profile-top { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+.acct-profile-tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.acct-profile-tbl td { padding: 8px 6px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.acct-profile-tbl td:first-child { color: var(--muted); width: 40%; }
 
 .main-col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .topbar { width: 100%; max-width: 1040px; margin: 0 auto; padding: 26px 32px 4px; }
