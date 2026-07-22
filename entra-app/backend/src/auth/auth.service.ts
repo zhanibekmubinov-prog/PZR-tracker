@@ -81,10 +81,10 @@ export class AuthService {
         lastLoginAt: new Date(),
       },
       update: {
-        // синхронизация профиля из Microsoft Graph при каждом входе
+        // синхронизация профиля из Microsoft Graph при каждом входе.
+        // jobTitle НЕ трогаем — им управляют в приложении (профиль/раздел «Пользователи»).
         email,
         name,
-        jobTitle: profile.jobTitle ?? null,
         department: profile.department ?? null,
         photoBase64: profile.photo ?? undefined, // не затираем, если фото не пришло
         lastLoginAt: new Date(),
@@ -104,5 +104,14 @@ export class AuthService {
     });
 
     return user;
+  }
+
+  /** Пользователь редактирует собственную должность. */
+  async updateOwnProfile(userId: string, data: { jobTitle?: string | null }) {
+    const jobTitle = typeof data.jobTitle === 'string' ? data.jobTitle.trim() || null : undefined;
+    return this.prisma.user.update({
+      where: { id: userId },
+      data: { jobTitle },
+    });
   }
 }

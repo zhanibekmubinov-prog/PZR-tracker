@@ -3,6 +3,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/apiClient';
 import { useI18n } from '@/lib/i18n';
 import AccountMenu from '@/components/AccountMenu';
+import AddEquipmentModal from '@/components/AddEquipmentModal';
+import HelpButton from '@/components/HelpButton';
+import AdminNotifications from '@/components/AdminNotifications';
 import MovePanel from '@/components/MovePanel';
 import JournalPanel from '@/components/JournalPanel';
 import SitesPanel from '@/components/SitesPanel';
@@ -140,6 +143,9 @@ export default function InventoryPage() {
   const [err, setErr] = useState('');
   const [waking, setWaking] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [me, setMe] = useState<any>(null);
+  const [addOpen, setAddOpen] = useState(false);
+  const isAdmin = me?.role === 'ADMINISTRATOR';
 
   const reload = useCallback(() => {
     return Promise.all([apiFetch('/dashboard'), apiFetch('/sites'), apiFetch('/positions')])
@@ -186,6 +192,18 @@ export default function InventoryPage() {
     };
   }, []);
 
+  // Текущий пользователь и его роль (для доступа к разделам «Пользователи»/«Настройки» и добавления)
+  useEffect(() => {
+    apiFetch('/auth/me').then(setMe).catch(() => {});
+  }, []);
+
+  // Доступные разделы: «Пользователи» и «Настройки» — только администратору
+  const visibleNav = NAV.filter((n) => isAdmin || !['users', 'settings'].includes(n.key));
+  // Если не-админ оказался на скрытой вкладке — вернуть на дашборд
+  useEffect(() => {
+    if (me && !isAdmin && (tab === 'users' || tab === 'settings')) setTab('dash');
+  }, [me, isAdmin, tab]);
+
   const openCard = (id: string) => {
     setCard({ loading: true });
     apiFetch(`/positions/${id}/card`).then(setCard).catch((e) => setErr(e.message));
@@ -224,7 +242,7 @@ export default function InventoryPage() {
             <span className="brand-name">Caspian Integrated Services</span>
           </div>
           <nav className="side-nav">
-            {NAV.map((n) => (
+            {visibleNav.map((n) => (
               <button
                 key={n.key}
                 className={'side-link' + (tab === n.key ? ' active' : '')}
@@ -253,6 +271,14 @@ export default function InventoryPage() {
             <div className="crumbs">
               <span className="crumb-org">{t('app.name')}</span>
               <h1 className="crumb-title">{activeLabel}</h1>
+            </div>
+            <div className="topbar-actions">
+              {isAdmin && <AdminNotifications />}
+              {isAdmin && (
+                <button className="btn" onClick={() => setAddOpen(true)}>
+                  ➕ Добавить оборудование
+                </button>
+              )}
             </div>
           </header>
 
@@ -401,6 +427,10 @@ export default function InventoryPage() {
           </div>
         </div>
       )}
+
+      {addOpen && <AddEquipmentModal onClose={() => setAddOpen(false)} onDone={reload} />}
+
+      <HelpButton />
     </>
   );
 }

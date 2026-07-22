@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Req, UnauthorizedException, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Patch, Post, Req, UnauthorizedException, UseGuards } from '@nestjs/common';
 import { Request } from 'express';
 import { AuthService, GraphProfile } from './auth.service';
 import { AuthGuard } from './auth.guard';
@@ -31,5 +31,12 @@ export class AuthController {
   @Get('me')
   me(@CurrentUser() user: User) {
     return user;
+  }
+
+  /** Пользователь редактирует свою должность. */
+  @UseGuards(AuthGuard)
+  @Patch('me')
+  updateMe(@CurrentUser() user: User, @Body() body: { jobTitle?: string | null }) {
+    return this.auth.updateOwnProfile(user.id, body);
   }
 }

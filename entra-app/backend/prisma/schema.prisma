@@ -35,6 +35,26 @@ model User {
   logins             LoginLog[]
   operations         Operation[]
   startedInventories InventorySession[] @relation("InventoryStartedBy")
+  tickets            Ticket[]
+}
+
+// Обращения пользователей: сообщения об ошибках (BUG) и жалобы (COMPLAINT).
+// Видны только администратору; служат источником уведомлений для админа.
+model Ticket {
+  id          String    @id @default(cuid()) @db.NVarChar(30)
+  type        String    @db.NVarChar(20)  // BUG | COMPLAINT
+  message     String    @db.NVarChar(Max)
+  status      String    @default("OPEN") @db.NVarChar(20) // OPEN | RESOLVED
+  readByAdmin Boolean   @default(false)
+  userId      String?   @db.NVarChar(30)
+  user        User?     @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  userEmail   String    @db.NVarChar(320)
+  userName    String?
+  createdAt   DateTime  @default(now())
+  resolvedAt  DateTime?
+
+  @@index([status])
+  @@index([createdAt])
 }
 
 model LoginLog {

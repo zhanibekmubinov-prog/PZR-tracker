@@ -5,6 +5,7 @@ import { Roles } from '../auth/roles.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { Role } from '../constants';
 import {
+  AddEquipmentDto,
   AdjustDto,
   JournalQuery,
   MoveDto,
@@ -74,6 +75,14 @@ export class OperationsController {
   @Roles(Role.ADMINISTRATOR, Role.OPERATOR)
   adjust(@Body() dto: AdjustDto, @CurrentUser() user: { email: string }) {
     return this.ops.adjust(dto, user);
+  }
+
+  /** Добавление оборудования — первичный ввод (только Администратор). */
+  @Post('initial')
+  @UseGuards(RolesGuard)
+  @Roles(Role.ADMINISTRATOR)
+  addEquipment(@Body() dto: AddEquipmentDto, @CurrentUser() user: { email: string }) {
+    return this.ops.addEquipment(dto, user);
   }
 
   /** Откат операции (только Администратор). */

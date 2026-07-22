@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useMsal } from '@azure/msal-react';
-import { apiFetch } from '@/lib/apiClient';
+import { apiFetch, apiPatchJson } from '@/lib/apiClient';
 
 const DEV_MODE = process.env.NEXT_PUBLIC_DEV_MODE === 'true';
 
@@ -48,13 +48,34 @@ function AccountInner({ logout }: { logout: (() => void) | null }) {
   const [me, setMe] = useState<Me | null>(null);
   const [open, setOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [jobDraft, setJobDraft] = useState('');
+  const [savingJob, setSavingJob] = useState(false);
+  const [jobMsg, setJobMsg] = useState('');
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     apiFetch<Me>('/auth/me')
-      .then(setMe)
+      .then((u) => {
+        setMe(u);
+        setJobDraft(u.jobTitle || '');
+      })
       .catch(() => {});
   }, []);
+
+  const saveJob = async () => {
+    setSavingJob(true);
+    setJobMsg('');
+    try {
+      const updated = await apiPatchJson<Me>('/auth/me', { jobTitle: jobDraft.trim() });
+      setMe(updated);
+      setJobDraft(updated.jobTitle || '');
+      setJobMsg('Сохранено');
+    } catch (e: any) {
+      setJobMsg(e.message || 'Ошибка');
+    } finally {
+      setSavingJob(false);
+    }
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -127,18 +148,31 @@ function AccountInner({ logout }: { logout: (() => void) | null }) {
                   <span className="acct-role">{roleLabel}</span>
                 </div>
               </div>
+              <div className="field" style={{ marginBottom: 14 }}>
+                <label>Должность</label>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <input
+                    className="full"
+                    value={jobDraft}
+                    onChange={(e) => {
+                      setJobDraft(e.target.value);
+                      setJobMsg('');
+                    }}
+                    placeholder="Укажите свою должность"
+                    onKeyDown={(e) => e.key === 'Enter' && saveJob()}
+                  />
+                  <button className="btn sm" disabled={savingJob || jobDraft.trim() === (me.jobTitle || '')} onClick={saveJob}>
+                    {savingJob ? '…' : 'Сохранить'}
+                  </button>
+                </div>
+                {jobMsg && <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>{jobMsg}</div>}
+              </div>
               <table className="acct-profile-tbl">
                 <tbody>
                   <tr>
                     <td>Почта</td>
                     <td>{me.email}</td>
                   </tr>
-                  {me.jobTitle && (
-                    <tr>
-                      <td>Должность</td>
-                      <td>{me.jobTitle}</td>
-                    </tr>
-                  )}
                   {me.department && (
                     <tr>
                       <td>Подразделение</td>

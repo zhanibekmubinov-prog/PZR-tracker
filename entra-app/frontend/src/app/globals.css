@@ -171,6 +171,7 @@ body {
   backdrop-filter: blur(24px) saturate(1.8); -webkit-backdrop-filter: blur(24px) saturate(1.8);
   border: 1px solid rgba(255,255,255,0.8); border-radius: 14px; padding: 6px;
   box-shadow: 0 20px 44px rgba(10,12,20,.28), inset 0 1px 0 rgba(255,255,255,.9);
+  animation: popIn .16s ease both;
 }
 .acct-pop-head { display: flex; align-items: center; gap: 10px; padding: 8px 8px 10px; border-bottom: 1px solid var(--border); margin-bottom: 6px; }
 .acct-pop-info { min-width: 0; }
@@ -193,7 +194,8 @@ body {
 .acct-profile-tbl td:first-child { color: var(--muted); width: 40%; }
 
 .main-col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.topbar { width: 100%; max-width: 1040px; margin: 0 auto; padding: 26px 32px 4px; }
+.topbar { width: 100%; max-width: 1040px; margin: 0 auto; padding: 26px 32px 4px; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.topbar-actions { display: flex; align-items: center; gap: 10px; }
 .crumb-org { font-size: 12.5px; color: var(--muted); }
 .crumb-title { font-size: 22px; font-weight: 650; margin: 2px 0 0; letter-spacing: -.01em; }
 main.content { width: 100%; max-width: 1040px; margin: 0 auto; padding: 18px 32px 56px; }
@@ -262,8 +264,12 @@ select { padding: 7px 10px; border: 1px solid var(--border-2); border-radius: 8p
 .bar-val { font-size: 13px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
 
 /* ---------- Модалка карточки ---------- */
-.imodal-bg { position: fixed; inset: 0; background: rgba(20,20,22,.4); display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 100; }
-.imodal { background: linear-gradient(160deg, rgba(255,255,255,0.85) 0%, rgba(255,255,255,0.62) 100%); backdrop-filter: blur(30px) saturate(1.8); -webkit-backdrop-filter: blur(30px) saturate(1.8); border-radius: 18px; width: 100%; max-width: 640px; max-height: 88vh; overflow: auto; box-shadow: inset 0 1px 1px rgba(255,255,255,0.9), 0 30px 70px rgba(10,12,20,.32); border: 1px solid rgba(255,255,255,0.75); }
+.imodal-bg { position: fixed; inset: 0; background: rgba(20,20,22,.4); display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 100; animation: modalFade .18s ease both; }
+.imodal { background: linear-gradient(160deg, rgba(255,255,255,0.85) 0%, rgba(255,255,255,0.62) 100%); backdrop-filter: blur(30px) saturate(1.8); -webkit-backdrop-filter: blur(30px) saturate(1.8); border-radius: 18px; width: 100%; max-width: 640px; max-height: 88vh; overflow: auto; box-shadow: inset 0 1px 1px rgba(255,255,255,0.9), 0 30px 70px rgba(10,12,20,.32); border: 1px solid rgba(255,255,255,0.75); animation: modalPop .22s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes modalFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes modalPop { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes popIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .imodal-bg, .imodal, .acct-pop { animation: none !important; } }
 .imodal-head { display: flex; align-items: flex-start; justify-content: space-between; padding: 18px 20px; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: rgba(255, 255, 255, 0.7); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
 .imodal-body { padding: 18px 20px; }
 .imodal-body h4 { margin: 14px 0 8px; font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
@@ -377,4 +383,48 @@ textarea { min-height: 74px; resize: vertical; width: 100%; }
   .print-area { border: none !important; }
   .sum-table .sticky-col { position: static; box-shadow: none; }
   body { background: #fff; }
+}
+
+/* ---------- Кнопка помощи (плавающая) ---------- */
+.help-fab {
+  position: fixed; right: 22px; bottom: 22px; z-index: 90;
+  width: 52px; height: 52px; border-radius: 50%; border: 1px solid rgba(255,255,255,.4);
+  background: linear-gradient(160deg, #12386a, #0b2545); color: #fff;
+  font-size: 24px; font-weight: 700; cursor: pointer;
+  box-shadow: 0 12px 28px rgba(11,37,69,.4), inset 0 1px 0 rgba(255,255,255,.3);
+  transition: transform .12s ease, box-shadow .12s ease;
+}
+.help-fab:hover { transform: translateY(-2px) scale(1.04); box-shadow: 0 16px 34px rgba(11,37,69,.48); }
+.help-fab:active { transform: translateY(0); }
+
+/* ---------- Уведомления администратора ---------- */
+.notif-bell {
+  position: relative; width: 40px; height: 40px; border-radius: 10px;
+  border: 1px solid var(--border); background: rgba(255,255,255,.55); cursor: pointer;
+  font-size: 18px; line-height: 1; display: inline-flex; align-items: center; justify-content: center;
+  transition: background .12s ease;
+}
+.notif-bell:hover { background: rgba(255,255,255,.85); }
+.notif-badge {
+  position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px;
+  border-radius: 9px; background: var(--red); color: #fff; font-size: 11px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px #fff;
+}
+.notif-item { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; background: rgba(255,255,255,.5); }
+.notif-item.resolved { opacity: .6; }
+.notif-item-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.notif-type { font-size: 12.5px; font-weight: 700; }
+.notif-type.bug { color: #c0392b; }
+.notif-type.complaint { color: #b8860b; }
+.notif-msg { font-size: 14px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; margin-bottom: 8px; }
+.notif-item-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
+/* Поле должности в таблице пользователей */
+.job-input { width: 100%; min-width: 130px; padding: 6px 9px; border: 1px solid var(--border-2); border-radius: 7px; font-size: 13px; font-family: inherit; background: #fff; }
+.job-input:focus { outline: none; border-color: var(--brand, #12386a); }
+
+@media (max-width: 720px) {
+  .topbar-actions { width: 100%; }
+  .topbar-actions .btn { flex: 1; }
+  .help-fab { right: 16px; bottom: 16px; }
 }

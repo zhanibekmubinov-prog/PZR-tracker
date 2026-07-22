@@ -18,7 +18,10 @@ export class UsersController {
   }
 
   @Patch('users/:id')
-  update(@Param('id') id: string, @Body() body: { role?: Role; status?: string }) {
+  update(
+    @Param('id') id: string,
+    @Body() body: { role?: Role; status?: string; jobTitle?: string | null },
+  ) {
     return this.users.updateUser(id, body);
   }
 

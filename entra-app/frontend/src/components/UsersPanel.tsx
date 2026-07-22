@@ -47,6 +47,16 @@ export default function UsersPanel() {
       setErr(e.message);
     }
   };
+  const saveJob = async (u: AppUser, value: string) => {
+    const next = value.trim();
+    if (next === (u.jobTitle || '')) return;
+    try {
+      await apiPatchJson(`/users/${u.id}`, { jobTitle: next });
+      load();
+    } catch (e: any) {
+      setErr(e.message);
+    }
+  };
 
   return (
     <>
@@ -63,6 +73,7 @@ export default function UsersPanel() {
               <tr>
                 <th></th>
                 <th>ФИО</th>
+                <th>Должность</th>
                 <th>Почта</th>
                 <th>Роль</th>
                 <th>Посл. вход</th>
@@ -75,7 +86,16 @@ export default function UsersPanel() {
                   <td><span className="tbl-avatar">{initials(u.name)}</span></td>
                   <td style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>
                     {u.name}{u.id === meId ? ' (вы)' : ''}
-                    {u.jobTitle && <div className="muted" style={{ fontWeight: 400, fontSize: 12 }}>{u.jobTitle}</div>}
+                  </td>
+                  <td>
+                    <input
+                      className="job-input"
+                      defaultValue={u.jobTitle || ''}
+                      placeholder="—"
+                      key={u.id + (u.jobTitle || '')}
+                      onBlur={(e) => saveJob(u, e.target.value)}
+                      onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+                    />
                   </td>
                   <td className="muted">{u.email}</td>
                   <td>
@@ -99,7 +119,7 @@ export default function UsersPanel() {
                 </tr>
               ))}
               {users.length === 0 && (
-                <tr><td colSpan={6} className="muted" style={{ textAlign: 'center', padding: 16 }}>Пользователей пока нет</td></tr>
+                <tr><td colSpan={7} className="muted" style={{ textAlign: 'center', padding: 16 }}>Пользователей пока нет</td></tr>
               )}
             </tbody>
           </table>

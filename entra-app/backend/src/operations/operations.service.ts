@@ -47,6 +47,23 @@ export interface AdjustDto {
   comment?: string;
 }
 
+export interface AddEquipmentDto {
+  // Либо существующая позиция…
+  positionId?: string;
+  // …либо создать новую номенклатурную позицию:
+  newPosition?: {
+    category: string;
+    displayName: string;
+    size?: string;
+    thread?: string;
+    ptype?: string;
+  };
+  siteId: string;
+  bucket: string;
+  quantity: number;
+  comment?: string;
+}
+
 export interface JournalQuery {
   category?: string;
   siteId?: string;
@@ -240,6 +257,65 @@ export class OperationsService {
           quantity: delta,
           userEmail: actor.email,
           comment: comment || `Корректировка: ${old} → ${newQuantity}`,
+        },
+      });
+    });
+  }
+
+  /**
+   * Добавление оборудования (первичный ввод). Можно выбрать существующую позицию
+   * или создать новую номенклатурную позицию. Увеличивает остаток и пишет операцию INITIAL.
+   */
+  async addEquipment(dto: AddEquipmentDto, actor: Actor) {
+    const quantity = Math.trunc(Number(dto.quantity));
+    if (Number.isNaN(quantity) || quantity <= 0)
+      throw new BadRequestException('Укажите количество больше нуля');
+    if (!BUCKETS.includes(dto.bucket)) throw new BadRequestException('Неверная локация (bucket)');
+    const site = await this.prisma.site.findUnique({ where: { id: dto.siteId } });
+    if (!site) throw new NotFoundException('Объект не найден');
+
+    return this.prisma.$transaction(async (tx) => {
+      let positionId = dto.positionId;
+
+      if (!positionId) {
+        const np = dto.newPosition;
+        if (!np || !np.category || !np.displayName?.trim())
+          throw new BadRequestException('Укажите категорию и название нового оборудования');
+        const category = np.category.toUpperCase();
+        if (!['NKT', 'PACKER', 'AGRP'].includes(category))
+          throw new BadRequestException('Неизвестная категория');
+        const displayName = np.displayName.trim();
+        // code уникален — строим из категории, названия и размера, при коллизии добавляем суффикс
+        const base = [category, displayName, np.size?.trim()].filter(Boolean).join(' | ');
+        let code = base;
+        let n = 1;
+        while (await tx.position.findUnique({ where: { code } })) code = `${base} #${++n}`;
+        const pos = await tx.position.create({
+          data: {
+            category,
+            code,
+            displayName,
+            size: np.size?.trim() || null,
+            thread: np.thread?.trim() || null,
+            ptype: np.ptype?.trim() || null,
+          },
+        });
+        positionId = pos.id;
+      } else {
+        const pos = await tx.position.findUnique({ where: { id: positionId } });
+        if (!pos) throw new NotFoundException('Позиция не найдена');
+      }
+
+      await this.changeStock(tx, dto.siteId, positionId, dto.bucket, quantity);
+      return tx.operation.create({
+        data: {
+          type: OperationType.INITIAL,
+          positionId,
+          toSiteId: dto.siteId,
+          toBucket: dto.bucket,
+          quantity,
+          userEmail: actor.email,
+          comment: dto.comment?.trim() || 'Добавление оборудования',
         },
       });
     });
