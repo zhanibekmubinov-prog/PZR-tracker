@@ -319,11 +319,15 @@ textarea { min-height: 74px; resize: vertical; width: 100%; }
 
 /* ---------- Объекты: список и карточная детализация ---------- */
 .site-list { display: flex; flex-direction: column; }
-.site-row { display: flex; align-items: center; gap: 12px; width: 100%; background: none; border: none; border-bottom: 1px solid var(--border); padding: 13px 4px; cursor: pointer; text-align: left; font: inherit; color: var(--text); }
+.site-row { display: flex; align-items: center; gap: 12px; width: 100%; background: none; border: none; border-bottom: 1px solid var(--border); border-left: 3px solid transparent; padding: 13px 4px 13px 8px; cursor: pointer; text-align: left; font: inherit; color: var(--text); }
 .site-row:hover { background: var(--hover); }
+/* Скважины выделены синим — сразу видно, где они среди баз и месторождений */
+.site-row.st-WELL { background: rgba(13,110,253,.06); border-left-color: #0d6efd; }
+.site-row.st-WELL:hover { background: rgba(13,110,253,.12); }
 .site-row-main { flex: 1; min-width: 0; }
 .site-name { font-weight: 600; font-size: 14.5px; }
-.site-type { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+.site-type { font-size: 12.5px; color: var(--muted); margin-top: 2px; display: flex; align-items: center; }
+.st-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; flex: none; }
 .site-total { font-weight: 650; font-size: 15px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .site-chev { color: var(--muted-2); font-size: 11px; width: 16px; text-align: center; }
 

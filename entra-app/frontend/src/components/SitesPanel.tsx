@@ -31,6 +31,13 @@ const SITE_TYPE: Record<string, string> = {
   WELL: 'Скважина',
   OTHER: '—',
 };
+// Цвет-метка типа объекта (скважины выделяются синим).
+const TYPE_COLOR: Record<string, string> = {
+  BASE: '#1a9d5a',
+  FIELD: '#e0a800',
+  WELL: '#0d6efd',
+  OTHER: '#8a94a6',
+};
 const BUCKET_META: Record<string, { label: string; color: string }> = {
   BASE: { label: 'База', color: '#1a9d5a' },
   FIELD: { label: 'Месторожд.', color: '#e0a800' },
@@ -234,10 +241,13 @@ export default function SitesPanel({ groups, onChanged }: { groups: any[]; onCha
               const cols = colsFor(s.type);
               return (
                 <Fragment key={s.id}>
-                  <button className="site-row" onClick={() => toggle(s.id)}>
+                  <button className={'site-row st-' + s.type} onClick={() => toggle(s.id)}>
                     <div className="site-row-main">
                       <div className="site-name">{s.name}</div>
-                      <div className="site-type">{SITE_TYPE[s.type] || s.type}</div>
+                      <div className="site-type">
+                        <span className="st-dot" style={{ background: TYPE_COLOR[s.type] || TYPE_COLOR.OTHER }} />
+                        {SITE_TYPE[s.type] || s.type}
+                      </div>
                     </div>
                     <CatBreakdown byCat={s.byCat} />
                     <div className="site-chev">{open ? '▲' : '▼'}</div>
