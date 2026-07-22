@@ -65,8 +65,8 @@ function Bars({ items }: { items: { label: string; value: number; color?: string
   );
 }
 
-// Распределение по районам с разбивкой по категориям (НКТ/Пакеры/АГРП).
-function DistrictBars({ items }: { items: { district: string; total: number; byCat: Record<string, number> }[] }) {
+// Распределение с разбивкой по категориям (НКТ/Пакеры/АГРП) — по районам и по местонахождению.
+function CatBars({ items }: { items: { label: string; total: number; byCat: Record<string, number> }[] }) {
   if (!items.length || items.every((i) => !i.total)) return <div className="muted">Нет данных</div>;
   const max = Math.max(1, ...items.map((i) => i.total));
   return (
@@ -74,7 +74,7 @@ function DistrictBars({ items }: { items: { district: string; total: number; byC
       {items.map((d, idx) => (
         <div className="dist-row" key={idx}>
           <div className="dist-head">
-            <span className="dist-name" title={d.district}>{d.district}</span>
+            <span className="dist-name" title={d.label}>{d.label}</span>
             <b className="dist-total">{fmt(d.total)}</b>
           </div>
           <div className="dist-track">
@@ -368,11 +368,17 @@ export default function InventoryPage() {
 
             <div className="card">
               <h3>{t('dash.byDistrict')}</h3>
-              <DistrictBars items={dash.byDistrict.map((d: any) => ({ district: d.district, total: d.quantity, byCat: d.byCat }))} />
+              <CatBars items={dash.byDistrict.map((d: any) => ({ label: d.district, total: d.quantity, byCat: d.byCat }))} />
             </div>
             <div className="card">
               <h3>{t('dash.byLocation')}</h3>
-              <Bars items={Object.keys(BUCKET_LABEL).map((k) => ({ label: t('bucket.' + k), value: dash.byBucket[k], color: BUCKET_COLOR[k] }))} />
+              <CatBars
+                items={Object.keys(BUCKET_LABEL).map((k) => ({
+                  label: t('bucket.' + k),
+                  total: dash.byBucket[k],
+                  byCat: dash.byBucketCat?.[k] || { NKT: 0, PACKER: 0, AGRP: 0 },
+                }))}
+              />
             </div>
           </>
         )}

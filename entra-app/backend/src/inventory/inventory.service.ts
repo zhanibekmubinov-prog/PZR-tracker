@@ -17,6 +17,13 @@ export class InventoryService {
 
     const byCategory: Record<string, number> = { NKT: 0, PACKER: 0, AGRP: 0 };
     const byBucket: Record<string, number> = { BASE: 0, FIELD: 0, WELLHEAD: 0, INWELL: 0, SPECIAL: 0 };
+    const byBucketCat: Record<string, Record<string, number>> = {
+      BASE: { NKT: 0, PACKER: 0, AGRP: 0 },
+      FIELD: { NKT: 0, PACKER: 0, AGRP: 0 },
+      WELLHEAD: { NKT: 0, PACKER: 0, AGRP: 0 },
+      INWELL: { NKT: 0, PACKER: 0, AGRP: 0 },
+      SPECIAL: { NKT: 0, PACKER: 0, AGRP: 0 },
+    };
     const specialByCategory: Record<string, number> = { NKT: 0, PACKER: 0, AGRP: 0 };
     const districtMap = new Map<string, number>();
     const districtCat = new Map<string, Record<string, number>>();
@@ -26,6 +33,7 @@ export class InventoryService {
       total += s.quantity;
       byCategory[s.position.category] += s.quantity;
       byBucket[s.bucket] += s.quantity;
+      byBucketCat[s.bucket][s.position.category] += s.quantity;
       if (s.bucket === Bucket.SPECIAL) specialByCategory[s.position.category] += s.quantity;
       const dName = s.site.district?.name || 'Без района';
       districtMap.set(dName, (districtMap.get(dName) || 0) + s.quantity);
@@ -66,6 +74,7 @@ export class InventoryService {
       total,
       byCategory,
       byBucket,
+      byBucketCat,
       defectNkt: specialByCategory.NKT, // брак НКТ
       repairPackers: specialByCategory.PACKER, // пакеры на ремонте
       repairAgrp: specialByCategory.AGRP, // АГРП на ремонте
