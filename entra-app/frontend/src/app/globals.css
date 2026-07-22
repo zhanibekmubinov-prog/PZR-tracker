@@ -329,6 +329,8 @@ textarea { min-height: 74px; resize: vertical; width: 100%; }
 
 /* Разбивка «НКТ / Пакеры / АГРП / Всего» в сводке объектов и районов */
 .group-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-bottom: 4px; }
+/* Выравнивание разбивки района по разбивке строк-объектов (у строк справа есть шеврон 16px + зазор 12px + отступ строки 4px) */
+.group-head .site-cats { margin-right: 32px; }
 .site-cats { display: flex; align-items: stretch; gap: 6px; flex: none; }
 .scat { display: flex; flex-direction: column; align-items: flex-end; min-width: 44px; padding: 3px 8px; border-radius: 8px; background: rgba(120,130,150,.08); }
 .scat.zero { opacity: .45; }
