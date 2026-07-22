@@ -27,6 +27,9 @@ export class InventoryService {
     const specialByCategory: Record<string, number> = { NKT: 0, PACKER: 0, AGRP: 0 };
     const districtMap = new Map<string, number>();
     const districtCat = new Map<string, Record<string, number>>();
+    // Разбивка по объектам внутри каждой локации (для детального окна)
+    type BSite = { name: string; district: string; byCat: Record<string, number>; total: number };
+    const bucketSites = new Map<string, Map<string, BSite>>();
     let total = 0;
 
     for (const s of stock) {
@@ -39,6 +42,21 @@ export class InventoryService {
       districtMap.set(dName, (districtMap.get(dName) || 0) + s.quantity);
       if (!districtCat.has(dName)) districtCat.set(dName, { NKT: 0, PACKER: 0, AGRP: 0 });
       districtCat.get(dName)![s.position.category] += s.quantity;
+
+      if (!bucketSites.has(s.bucket)) bucketSites.set(s.bucket, new Map());
+      const bm = bucketSites.get(s.bucket)!;
+      let rec = bm.get(s.siteId);
+      if (!rec) {
+        rec = { name: s.site.name, district: dName, byCat: { NKT: 0, PACKER: 0, AGRP: 0 }, total: 0 };
+        bm.set(s.siteId, rec);
+      }
+      rec.byCat[s.position.category] += s.quantity;
+      rec.total += s.quantity;
+    }
+
+    const bucketDetail: Record<string, { sites: BSite[] }> = {};
+    for (const [bucket, m] of bucketSites.entries()) {
+      bucketDetail[bucket] = { sites: [...m.values()].sort((a, b) => b.total - a.total) };
     }
 
     // Пороги уведомлений из настроек + расчёт предупреждений.
@@ -75,6 +93,7 @@ export class InventoryService {
       byCategory,
       byBucket,
       byBucketCat,
+      bucketDetail,
       defectNkt: specialByCategory.NKT, // брак НКТ
       repairPackers: specialByCategory.PACKER, // пакеры на ремонте
       repairAgrp: specialByCategory.AGRP, // АГРП на ремонте
