@@ -12,8 +12,8 @@ const fmt = (n: number) => (n || 0).toLocaleString('ru-RU');
 const CAT_LABEL: Record<string, string> = { NKT: 'НКТ', PACKER: 'Пакеры', AGRP: 'АГРП' };
 const CAT_ORDER = ['NKT', 'PACKER', 'AGRP'];
 
-// Разбивка «сколько НКТ / Пакеров / АГРП» + общий итог.
-function CatBreakdown({ byCat, total }: { byCat?: Record<string, number>; total: number }) {
+// Разбивка «сколько НКТ / Пакеров / АГРП».
+function CatBreakdown({ byCat }: { byCat?: Record<string, number> }) {
   return (
     <div className="site-cats">
       {CAT_ORDER.map((c) => (
@@ -22,10 +22,6 @@ function CatBreakdown({ byCat, total }: { byCat?: Record<string, number>; total:
           <span className="scat-n">{fmt(byCat?.[c] || 0)}</span>
         </span>
       ))}
-      <span className="scat total">
-        <span className="scat-l">Всего</span>
-        <span className="scat-n">{fmt(total)}</span>
-      </span>
     </div>
   );
 }
@@ -228,7 +224,7 @@ export default function SitesPanel({ groups, onChanged }: { groups: any[]; onCha
               📍 {g.name}{' '}
               <span className="muted" style={{ fontWeight: 400 }}>· {g.sites.length} объект(ов)</span>
             </h3>
-            <CatBreakdown byCat={g.byCat} total={g.total} />
+            <CatBreakdown byCat={g.byCat} />
           </div>
           <div className="site-list">
             {g.sites.map((s: any) => {
@@ -243,7 +239,7 @@ export default function SitesPanel({ groups, onChanged }: { groups: any[]; onCha
                       <div className="site-name">{s.name}</div>
                       <div className="site-type">{SITE_TYPE[s.type] || s.type}</div>
                     </div>
-                    <CatBreakdown byCat={s.byCat} total={s.total} />
+                    <CatBreakdown byCat={s.byCat} />
                     <div className="site-chev">{open ? '▲' : '▼'}</div>
                   </button>
 
