@@ -391,6 +391,10 @@ textarea { min-height: 74px; resize: vertical; width: 100%; }
     transform: translateX(-100%); box-shadow: 0 0 40px rgba(0, 0, 0, .18);
   }
   .sidebar.open { transform: translateX(0); }
+  /* Крупнее надписи и иконки меню на телефоне */
+  .side-nav { gap: 3px; }
+  .side-link { font-size: 16px; padding: 12px 12px; gap: 13px; }
+  .side-ic { font-size: 18px; width: 22px; }
   .side-overlay { display: block; position: fixed; inset: 0; background: rgba(0, 0, 0, .42); z-index: 55; }
   .topbar { padding: 14px 16px 2px; }
   .crumb-title { font-size: 19px; }
