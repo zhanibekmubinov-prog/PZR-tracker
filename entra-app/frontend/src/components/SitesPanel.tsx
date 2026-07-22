@@ -10,6 +10,25 @@ const SITE_TYPE_OPTS = [
 
 const fmt = (n: number) => (n || 0).toLocaleString('ru-RU');
 const CAT_LABEL: Record<string, string> = { NKT: 'НКТ', PACKER: 'Пакеры', AGRP: 'АГРП' };
+const CAT_ORDER = ['NKT', 'PACKER', 'AGRP'];
+
+// Разбивка «сколько НКТ / Пакеров / АГРП» + общий итог.
+function CatBreakdown({ byCat, total }: { byCat?: Record<string, number>; total: number }) {
+  return (
+    <div className="site-cats">
+      {CAT_ORDER.map((c) => (
+        <span className={'scat' + (byCat?.[c] ? '' : ' zero')} key={c}>
+          <span className="scat-l">{CAT_LABEL[c]}</span>
+          <span className="scat-n">{fmt(byCat?.[c] || 0)}</span>
+        </span>
+      ))}
+      <span className="scat total">
+        <span className="scat-l">Всего</span>
+        <span className="scat-n">{fmt(total)}</span>
+      </span>
+    </div>
+  );
+}
 const SITE_TYPE: Record<string, string> = {
   BASE: 'База',
   FIELD: 'Месторождение',
@@ -204,12 +223,13 @@ export default function SitesPanel({ groups, onChanged }: { groups: any[]; onCha
 
       {groups.map((g) => (
         <div className="card" key={g.id}>
-          <h3>
-            📍 {g.name}{' '}
-            <span className="muted" style={{ fontWeight: 400 }}>
-              · {g.sites.length} объект(ов) · {fmt(g.total)} ед.
-            </span>
-          </h3>
+          <div className="group-head">
+            <h3 style={{ margin: 0 }}>
+              📍 {g.name}{' '}
+              <span className="muted" style={{ fontWeight: 400 }}>· {g.sites.length} объект(ов)</span>
+            </h3>
+            <CatBreakdown byCat={g.byCat} total={g.total} />
+          </div>
           <div className="site-list">
             {g.sites.map((s: any) => {
               const open = openId === s.id;
@@ -223,7 +243,7 @@ export default function SitesPanel({ groups, onChanged }: { groups: any[]; onCha
                       <div className="site-name">{s.name}</div>
                       <div className="site-type">{SITE_TYPE[s.type] || s.type}</div>
                     </div>
-                    <div className="site-total">{fmt(s.total)}</div>
+                    <CatBreakdown byCat={s.byCat} total={s.total} />
                     <div className="site-chev">{open ? '▲' : '▼'}</div>
                   </button>
 

@@ -77,9 +77,38 @@ export class InventoryService {
   /** Объекты, сгруппированные по районам, с итогами. */
   async sites() {
     const districts = await this.prisma.district.findMany({ orderBy: { name: 'asc' } });
-    const sites = await this.prisma.site.findMany({ include: { stock: true }, orderBy: { name: 'asc' } });
+    const sites = await this.prisma.site.findMany({
+      include: { stock: { include: { position: true } } },
+      orderBy: { name: 'asc' },
+    });
+
+    // Разбивка остатков объекта по категориям (НКТ / Пакеры / АГРП).
+    const catOf = (siteId: string) => {
+      const byCat: Record<string, number> = {};
+      for (const c of CATEGORIES) byCat[c] = 0;
+      const site = sites.find((s) => s.id === siteId)!;
+      for (const st of site.stock) byCat[st.position.category] = (byCat[st.position.category] || 0) + st.quantity;
+      return byCat;
+    };
     const totalOf = (siteId: string) =>
       sites.find((s) => s.id === siteId)!.stock.reduce((a, b) => a + b.quantity, 0);
+    // Сумма разбивок нескольких объектов
+    const sumCats = (siteIds: string[]) => {
+      const byCat: Record<string, number> = {};
+      for (const c of CATEGORIES) byCat[c] = 0;
+      for (const id of siteIds) {
+        const c = catOf(id);
+        for (const k of CATEGORIES) byCat[k] += c[k] || 0;
+      }
+      return byCat;
+    };
+    const mapSite = (s: (typeof sites)[number]) => ({
+      id: s.id,
+      name: s.name,
+      type: s.type,
+      total: totalOf(s.id),
+      byCat: catOf(s.id),
+    });
 
     const groups = districts.map((d) => {
       const dSites = sites.filter((s) => s.districtId === d.id);
@@ -87,7 +116,8 @@ export class InventoryService {
         id: d.id,
         name: d.name,
         total: dSites.reduce((a, s) => a + totalOf(s.id), 0),
-        sites: dSites.map((s) => ({ id: s.id, name: s.name, type: s.type, total: totalOf(s.id) })),
+        byCat: sumCats(dSites.map((s) => s.id)),
+        sites: dSites.map(mapSite),
       };
     });
     const orphan = sites.filter((s) => !s.districtId);
@@ -96,7 +126,8 @@ export class InventoryService {
         id: 'none',
         name: 'Без района',
         total: orphan.reduce((a, s) => a + totalOf(s.id), 0),
-        sites: orphan.map((s) => ({ id: s.id, name: s.name, type: s.type, total: totalOf(s.id) })),
+        byCat: sumCats(orphan.map((s) => s.id)),
+        sites: orphan.map(mapSite),
       });
     }
     return groups;

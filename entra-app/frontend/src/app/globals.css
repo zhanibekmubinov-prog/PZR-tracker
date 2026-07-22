@@ -81,6 +81,7 @@ body {
   border: 3px solid rgba(255,255,255,.5);
 }
 .login-avatar svg { width: 48px; height: 48px; }
+.login-brand { display: block; height: 40px; width: auto; margin: 0 auto 14px; }
 .login-glass h1 { font-size: 20px; margin: 0 0 4px; color: #17203a; letter-spacing: .2px; }
 .login-glass .app-desc { color: rgba(30,36,60,.72); font-size: 13px; line-height: 1.5; margin: 0 0 26px; }
 
@@ -325,6 +326,22 @@ textarea { min-height: 74px; resize: vertical; width: 100%; }
 .site-type { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
 .site-total { font-weight: 650; font-size: 15px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .site-chev { color: var(--muted-2); font-size: 11px; width: 16px; text-align: center; }
+
+/* Разбивка «НКТ / Пакеры / АГРП / Всего» в сводке объектов и районов */
+.group-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-bottom: 4px; }
+.site-cats { display: flex; align-items: stretch; gap: 6px; flex: none; }
+.scat { display: flex; flex-direction: column; align-items: flex-end; min-width: 44px; padding: 3px 8px; border-radius: 8px; background: rgba(120,130,150,.08); }
+.scat.zero { opacity: .45; }
+.scat.total { background: rgba(18,56,106,.1); }
+.scat-l { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .02em; line-height: 1.3; }
+.scat-n { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.scat.total .scat-n { color: #12386a; }
+@media (max-width: 720px) {
+  .site-cats { gap: 4px; }
+  .scat { min-width: 38px; padding: 2px 6px; }
+  .scat-l { font-size: 9px; }
+  .scat-n { font-size: 12.5px; }
+}
 .site-detail { background: var(--sidebar); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin: 4px 0 10px; }
 .cat-block { margin-bottom: 14px; }
 .cat-block:last-child { margin-bottom: 0; }

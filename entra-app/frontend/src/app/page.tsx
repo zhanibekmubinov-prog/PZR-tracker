@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useMsal, useIsAuthenticated } from '@azure/msal-react';
-import { loginRequest, APP_NAME, ALLOWED_DOMAIN } from '@/authConfig';
+import { loginRequest, ALLOWED_DOMAIN } from '@/authConfig';
 
 const DEV_MODE = process.env.NEXT_PUBLIC_DEV_MODE === 'true';
 
@@ -60,7 +60,8 @@ function LoginInner() {
         <div className="login-avatar" aria-hidden>
           <UserIcon />
         </div>
-        <h1>{APP_NAME}</h1>
+        <img src="/cis-logo.svg" alt="Caspian Integrated Services" className="login-brand" />
+        <h1>Учёт НКТ, АГРП, Пакер</h1>
         <p className="app-desc">
           Вход по корпоративной учётной записи Microsoft 365.
           <br />
