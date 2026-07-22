@@ -19,6 +19,7 @@ export class InventoryService {
     const byBucket: Record<string, number> = { BASE: 0, FIELD: 0, WELLHEAD: 0, INWELL: 0, SPECIAL: 0 };
     const specialByCategory: Record<string, number> = { NKT: 0, PACKER: 0, AGRP: 0 };
     const districtMap = new Map<string, number>();
+    const districtCat = new Map<string, Record<string, number>>();
     let total = 0;
 
     for (const s of stock) {
@@ -28,6 +29,8 @@ export class InventoryService {
       if (s.bucket === Bucket.SPECIAL) specialByCategory[s.position.category] += s.quantity;
       const dName = s.site.district?.name || 'Без района';
       districtMap.set(dName, (districtMap.get(dName) || 0) + s.quantity);
+      if (!districtCat.has(dName)) districtCat.set(dName, { NKT: 0, PACKER: 0, AGRP: 0 });
+      districtCat.get(dName)![s.position.category] += s.quantity;
     }
 
     // Пороги уведомлений из настроек + расчёт предупреждений.
@@ -69,7 +72,11 @@ export class InventoryService {
       thresholds,
       alerts,
       byDistrict: [...districtMap.entries()]
-        .map(([district, quantity]) => ({ district, quantity }))
+        .map(([district, quantity]) => ({
+          district,
+          quantity,
+          byCat: districtCat.get(district) || { NKT: 0, PACKER: 0, AGRP: 0 },
+        }))
         .sort((a, b) => b.quantity - a.quantity),
     };
   }

@@ -17,6 +17,11 @@ import WriteoffPanel from '@/components/WriteoffPanel';
 const fmt = (n: number) => (n || 0).toLocaleString('ru-RU');
 
 const CAT_LABEL: Record<string, string> = { NKT: 'НКТ', PACKER: 'Пакеры', AGRP: 'АГРП' };
+const CAT_META: { key: string; label: string; color: string }[] = [
+  { key: 'NKT', label: 'НКТ', color: '#0d6efd' },
+  { key: 'PACKER', label: 'Пакеры', color: '#8e44ad' },
+  { key: 'AGRP', label: 'АГРП', color: '#1a9d5a' },
+];
 const BUCKET_LABEL: Record<string, string> = {
   BASE: 'На базе',
   FIELD: 'На месторождении',
@@ -54,6 +59,42 @@ function Bars({ items }: { items: { label: string; value: number; color?: string
             <div className="bar-fill" style={{ width: `${(i.value / max) * 100}%`, background: i.color || '#0d6efd' }} />
           </div>
           <div className="bar-val">{fmt(i.value)}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// Распределение по районам с разбивкой по категориям (НКТ/Пакеры/АГРП).
+function DistrictBars({ items }: { items: { district: string; total: number; byCat: Record<string, number> }[] }) {
+  if (!items.length || items.every((i) => !i.total)) return <div className="muted">Нет данных</div>;
+  const max = Math.max(1, ...items.map((i) => i.total));
+  return (
+    <div>
+      {items.map((d, idx) => (
+        <div className="dist-row" key={idx}>
+          <div className="dist-head">
+            <span className="dist-name" title={d.district}>{d.district}</span>
+            <b className="dist-total">{fmt(d.total)}</b>
+          </div>
+          <div className="dist-track">
+            <div className="dist-fill" style={{ width: `${(d.total / max) * 100}%` }}>
+              {CAT_META.map((c) => {
+                const v = d.byCat?.[c.key] || 0;
+                return v ? (
+                  <div key={c.key} className="dist-seg" style={{ flexGrow: v, background: c.color }} title={`${c.label}: ${fmt(v)}`} />
+                ) : null;
+              })}
+            </div>
+          </div>
+          <div className="dist-cats">
+            {CAT_META.map((c) => (
+              <span className={'dist-cat' + (d.byCat?.[c.key] ? '' : ' zero')} key={c.key}>
+                <span className="idot" style={{ background: c.color }} />
+                {c.label}: <b>{fmt(d.byCat?.[c.key] || 0)}</b>
+              </span>
+            ))}
+          </div>
         </div>
       ))}
     </div>
@@ -327,7 +368,7 @@ export default function InventoryPage() {
 
             <div className="card">
               <h3>{t('dash.byDistrict')}</h3>
-              <Bars items={dash.byDistrict.map((d: any, i: number) => ({ label: d.district, value: d.quantity, color: PALETTE[i % PALETTE.length] }))} />
+              <DistrictBars items={dash.byDistrict.map((d: any) => ({ district: d.district, total: d.quantity, byCat: d.byCat }))} />
             </div>
             <div className="card">
               <h3>{t('dash.byLocation')}</h3>
