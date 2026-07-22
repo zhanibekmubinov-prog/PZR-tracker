@@ -186,6 +186,7 @@ export default function InventoryPage() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [me, setMe] = useState<any>(null);
   const [addOpen, setAddOpen] = useState(false);
+  const [statDetail, setStatDetail] = useState<'ALL' | 'NKT' | 'PACKER' | 'AGRP' | null>(null);
   const isAdmin = me?.role === 'ADMINISTRATOR';
 
   const reload = useCallback(() => {
@@ -342,10 +343,10 @@ export default function InventoryPage() {
               </div>
             )}
             <div className="cards">
-              <div className="stat accent"><div className="l">{t('dash.totalEquipment')}</div><div className="v">{fmt(dash.total)}</div></div>
-              <div className="stat"><div className="l">{t('dash.totalNkt')}</div><div className="v">{fmt(dash.byCategory.NKT)}</div></div>
-              <div className="stat"><div className="l">{t('dash.totalPackers')}</div><div className="v">{fmt(dash.byCategory.PACKER)}</div></div>
-              <div className="stat"><div className="l">{t('dash.totalAgrp')}</div><div className="v">{fmt(dash.byCategory.AGRP)}</div></div>
+              <button className="stat accent clickable" onClick={() => setStatDetail('ALL')}><div className="l">{t('dash.totalEquipment')}</div><div className="v">{fmt(dash.total)}</div><div className="stat-hint">детально →</div></button>
+              <button className="stat clickable" onClick={() => setStatDetail('NKT')}><div className="l">{t('dash.totalNkt')}</div><div className="v">{fmt(dash.byCategory.NKT)}</div><div className="stat-hint">детально →</div></button>
+              <button className="stat clickable" onClick={() => setStatDetail('PACKER')}><div className="l">{t('dash.totalPackers')}</div><div className="v">{fmt(dash.byCategory.PACKER)}</div><div className="stat-hint">детально →</div></button>
+              <button className="stat clickable" onClick={() => setStatDetail('AGRP')}><div className="l">{t('dash.totalAgrp')}</div><div className="v">{fmt(dash.byCategory.AGRP)}</div><div className="stat-hint">детально →</div></button>
               <div className="stat"><div className="l">{t('dash.onBase')}</div><div className="v">{fmt(dash.byBucket.BASE)}</div></div>
               <div className="stat"><div className="l">{t('dash.atField')}</div><div className="v">{fmt(dash.byBucket.FIELD)}</div></div>
               <div className="stat"><div className="l">{t('dash.atWellhead')}</div><div className="v">{fmt(dash.byBucket.WELLHEAD)}</div></div>
@@ -474,6 +475,62 @@ export default function InventoryPage() {
           </div>
         </div>
       )}
+
+      {statDetail && (() => {
+        const cat = statDetail;
+        const title =
+          cat === 'ALL' ? t('dash.totalEquipment')
+          : cat === 'NKT' ? t('dash.totalNkt')
+          : cat === 'PACKER' ? t('dash.totalPackers')
+          : t('dash.totalAgrp');
+        const scopeTotal = cat === 'ALL' ? dash.total : dash.byCategory[cat];
+        const bucketVal = (k: string) =>
+          cat === 'ALL' ? dash.byBucket[k] : dash.byBucketCat?.[k]?.[cat] || 0;
+        const siteRows = (sites || [])
+          .flatMap((g: any) =>
+            g.sites.map((s: any) => ({
+              name: s.name,
+              district: g.name,
+              type: s.type,
+              qty: cat === 'ALL' ? s.total : s.byCat?.[cat] || 0,
+            })),
+          )
+          .filter((r: any) => r.qty > 0)
+          .sort((a: any, b: any) => b.qty - a.qty);
+        return (
+          <div className="imodal-bg" onClick={() => setStatDetail(null)}>
+            <div className="imodal" onClick={(e) => e.stopPropagation()}>
+              <div className="imodal-head">
+                <h3 style={{ margin: 0 }}>{title}</h3>
+                <button className="btn light" style={{ background: '#eee', color: '#333' }} onClick={() => setStatDetail(null)}>✕</button>
+              </div>
+              <div className="imodal-body">
+                <div className="big-total">{t('card.total')}: <b>{fmt(scopeTotal)}</b> {t('card.pcs')}</div>
+
+                <h4>{t('card.byLocation')}</h4>
+                {Object.keys(BUCKET_LABEL).map((k) => (
+                  <div className="brk-row" key={k}>
+                    <span><span className="idot" style={{ background: BUCKET_COLOR[k] }} />{t('bucket.' + k)}</span>
+                    <b>{fmt(bucketVal(k))}</b>
+                  </div>
+                ))}
+
+                <h4 style={{ marginTop: 16 }}>{t('card.bySites')} ({siteRows.length})</h4>
+                {siteRows.length ? (
+                  siteRows.map((r: any, i: number) => (
+                    <div className="brk-row" key={i}>
+                      <span>{r.name} <span className="muted">· {r.district}</span></span>
+                      <b>{fmt(r.qty)}</b>
+                    </div>
+                  ))
+                ) : (
+                  <div className="muted">{t('card.noStock')}</div>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {addOpen && <AddEquipmentModal onClose={() => setAddOpen(false)} onDone={reload} />}
 
