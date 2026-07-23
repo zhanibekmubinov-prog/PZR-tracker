@@ -38,6 +38,11 @@ export class InventoryController {
     return this.inventory.summary();
   }
 
+  @Get('report/objects')
+  objectsReport() {
+    return this.inventory.objectsReport();
+  }
+
   @Get('positions/:id/card')
   card(@Param('id') id: string) {
     return this.inventory.card(id);

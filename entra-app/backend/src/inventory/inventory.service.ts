@@ -228,6 +228,71 @@ export class InventoryService {
     };
   }
 
+  /**
+   * Единый отчёт по объектам: для каждого объекта — какие позиции (НКТ/Пакеры/АГРП)
+   * и сколько, с разбивкой по локациям. Сгруппировано по районам.
+   */
+  async objectsReport() {
+    const stock = await this.prisma.stock.findMany({
+      include: { position: true, site: { include: { district: true } } },
+    });
+
+    type Row = {
+      positionId: string;
+      displayName: string;
+      category: string;
+      byBucket: Record<string, number>;
+      total: number;
+    };
+    type SiteAgg = { id: string; name: string; district: string; total: number; rows: Map<string, Row> };
+    const siteMap = new Map<string, SiteAgg>();
+
+    for (const s of stock) {
+      let site = siteMap.get(s.siteId);
+      if (!site) {
+        site = {
+          id: s.siteId,
+          name: s.site.name,
+          district: s.site.district?.name || 'Без района',
+          total: 0,
+          rows: new Map(),
+        };
+        siteMap.set(s.siteId, site);
+      }
+      let row = site.rows.get(s.positionId);
+      if (!row) {
+        row = {
+          positionId: s.positionId,
+          displayName: s.position.displayName,
+          category: s.position.category,
+          byBucket: { BASE: 0, FIELD: 0, WELLHEAD: 0, INWELL: 0, SPECIAL: 0 },
+          total: 0,
+        };
+        site.rows.set(s.positionId, row);
+      }
+      row.byBucket[s.bucket] += s.quantity;
+      row.total += s.quantity;
+      site.total += s.quantity;
+    }
+
+    const districts = new Map<string, { name: string; total: number; sites: any[] }>();
+    for (const site of siteMap.values()) {
+      const rows = [...site.rows.values()].sort(
+        (a, b) =>
+          CATEGORIES.indexOf(a.category as Category) - CATEGORIES.indexOf(b.category as Category) ||
+          a.displayName.localeCompare(b.displayName, 'ru', { numeric: true }),
+      );
+      const d = districts.get(site.district) || { name: site.district, total: 0, sites: [] };
+      d.sites.push({ id: site.id, name: site.name, total: site.total, rows });
+      d.total += site.total;
+      districts.set(site.district, d);
+    }
+
+    return [...districts.values()]
+      .map((d) => ({ ...d, sites: d.sites.sort((a, b) => b.total - a.total) }))
+      .sort((a, b) => b.total - a.total);
+  }
+
   /** Номенклатура с суммарным остатком по каждой позиции. */
   async positions() {
     const positions = await this.prisma.position.findMany({
