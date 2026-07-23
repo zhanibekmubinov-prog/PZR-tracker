@@ -426,14 +426,28 @@ textarea { min-height: 74px; resize: vertical; width: 100%; }
   input[type="text"], input[type="search"], input[type="number"], input[type="date"], select, textarea { font-size: 16px; }
 }
 
-/* ---------- Печать отчётов ---------- */
+/* ---------- Отчёт (экран) ---------- */
+.report-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-bottom: 12px; }
+.report-grand { font-size: 15px; white-space: nowrap; }
+.report-cat-row td { background: rgba(18,56,106,.08); font-weight: 750; color: #12386a; text-transform: uppercase; letter-spacing: .02em; font-size: 12px; }
+
+/* ---------- Печать отчёта (альбомная, одна страница) ---------- */
+@page { size: A4 landscape; margin: 8mm; }
 @media print {
-  .sidebar, .topbar, .no-print { display: none !important; }
+  .sidebar, .topbar, .no-print, .help-fab { display: none !important; }
   .app-shell, .main-col { display: block; }
-  main.content { padding: 0; max-width: 100%; }
-  .print-area { border: none !important; }
-  .sum-table .sticky-col { position: static; box-shadow: none; }
+  main.content { padding: 0; max-width: 100%; margin: 0; }
   body { background: #fff; }
+  .print-area { border: none !important; box-shadow: none !important; background: #fff !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; padding: 0 !important; margin: 0 !important; }
+  .print-area, .print-area * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .sum-wrap { overflow: visible !important; }
+  .sum-table .sticky-col { position: static; box-shadow: none; }
+  /* Компактно, чтобы всё уместилось на одну альбомную страницу */
+  .report-table { font-size: 8.5px; width: 100%; }
+  .report-table th, .report-table td { padding: 1.5px 6px; }
+  .report-head h3 { font-size: 14px; }
+  .report-cat-row td { font-size: 9px; }
+  tr, td, th, tbody, tfoot, thead { page-break-inside: avoid; }
 }
 
 /* ---------- Кнопка помощи (плавающая) ---------- */
