@@ -427,12 +427,15 @@ textarea { min-height: 74px; resize: vertical; width: 100%; }
 }
 
 /* ---------- Отчёт (экран) ---------- */
-.report-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-bottom: 12px; }
+.report-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 2px solid var(--brand-2, #12386a); }
+.report-brand { display: flex; align-items: center; gap: 14px; }
+.report-logo { height: 44px; width: auto; }
 .report-grand { font-size: 15px; white-space: nowrap; }
+.report-section-title { margin: 18px 0 8px; font-size: 14px; color: var(--brand-2, #12386a); }
 .report-cat-row td { background: rgba(18,56,106,.08); font-weight: 750; color: #12386a; text-transform: uppercase; letter-spacing: .02em; font-size: 12px; }
 
-/* ---------- Печать отчёта (альбомная, одна страница) ---------- */
-@page { size: A4 landscape; margin: 8mm; }
+/* ---------- Печать отчёта (альбомная, оформленный документ) ---------- */
+@page { size: A4 landscape; margin: 9mm; }
 @media print {
   .sidebar, .topbar, .no-print, .help-fab { display: none !important; }
   .app-shell, .main-col { display: block; }
@@ -442,12 +445,20 @@ textarea { min-height: 74px; resize: vertical; width: 100%; }
   .print-area, .print-area * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .sum-wrap { overflow: visible !important; }
   .sum-table .sticky-col { position: static; box-shadow: none; }
-  /* Компактно, чтобы всё уместилось на одну альбомную страницу */
-  .report-table { font-size: 8.5px; width: 100%; }
-  .report-table th, .report-table td { padding: 1.5px 6px; }
-  .report-head h3 { font-size: 14px; }
-  .report-cat-row td { font-size: 9px; }
-  tr, td, th, tbody, tfoot, thead { page-break-inside: avoid; }
+  /* Компактный, аккуратный документ */
+  .report-table { font-size: 9px; width: 100%; border-collapse: collapse; }
+  .report-table th, .report-table td { padding: 2px 7px; border: 1px solid #c9d2de; }
+  .report-table thead th { background: #12386a !important; color: #fff !important; }
+  .report-table tfoot td { background: #eef1f5 !important; }
+  .report-cat-row td { background: #dde6f2 !important; font-size: 9.5px; }
+  .report-head { border-bottom: 2px solid #12386a; }
+  .report-head h3 { font-size: 15px; }
+  .report-logo { height: 40px; }
+  .report-section-title { font-size: 12px; }
+  /* Второй раздел — с новой страницы */
+  .report-break { page-break-before: always; }
+  tr, td, th { page-break-inside: avoid; }
+  thead { display: table-header-group; }
 }
 
 /* ---------- Кнопка помощи (плавающая) ---------- */
