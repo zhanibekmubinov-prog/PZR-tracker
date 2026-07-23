@@ -27,7 +27,7 @@ function Gate({ children }: { children: React.ReactNode }) {
   const { instance } = useMsal();
   const isAuthenticated = useIsAuthenticated();
   const router = useRouter();
-  const [phase, setPhase] = useState<'loading' | 'denied' | 'ready' | 'error'>('loading');
+  const [phase, setPhase] = useState<'loading' | 'waking' | 'denied' | 'ready' | 'error'>('loading');
   const [errMsg, setErrMsg] = useState('');
   const didInit = useRef(false);
 
@@ -51,8 +51,26 @@ function Gate({ children }: { children: React.ReactNode }) {
           return;
         }
 
-        // Регистрация/синхронизация пользователя в БД (первый вход → администратор)
-        await apiLogin(idToken, profile);
+        // Регистрация/синхронизация пользователя в БД (первый вход → администратор).
+        // Бесплатная Azure SQL может «спать» — ждём её пробуждения с повторами,
+        // вместо ошибки «внутренняя ошибка сервера».
+        for (let attempt = 0; ; attempt++) {
+          try {
+            await apiLogin(idToken, profile);
+            break;
+          } catch (e: any) {
+            if (e instanceof ApiError && e.status === 403) {
+              setPhase('denied');
+              return;
+            }
+            if (attempt < 12) {
+              setPhase('waking');
+              await new Promise((r) => setTimeout(r, 4000));
+              continue;
+            }
+            throw e;
+          }
+        }
 
         // С этого момента все запросы apiClient идут с токеном
         setApiTokenProvider(async () => (await getTokens(instance)).idToken);
@@ -74,6 +92,15 @@ function Gate({ children }: { children: React.ReactNode }) {
   }, [isAuthenticated, instance, router]);
 
   if (phase === 'loading') return <div className="center muted">Вход и синхронизация профиля…</div>;
+
+  if (phase === 'waking')
+    return (
+      <div className="center muted" style={{ flexDirection: 'column', gap: 10, padding: 24, textAlign: 'center' }}>
+        <div style={{ fontSize: 28 }}>⏳</div>
+        <div style={{ fontWeight: 600 }}>База просыпается, подождите…</div>
+        <div style={{ fontSize: 13 }}>Бесплатная база засыпает при простое и включается за 30–60 секунд. Вход продолжится автоматически.</div>
+      </div>
+    );
 
   if (phase === 'denied') {
     return (
