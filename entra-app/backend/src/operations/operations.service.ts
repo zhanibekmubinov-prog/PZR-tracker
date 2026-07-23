@@ -1,7 +1,7 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { Bucket, OperationType } from '../constants';
+import { Bucket, OperationType, Role } from '../constants';
 
 const BUCKETS: string[] = [
   Bucket.BASE,
@@ -321,10 +321,13 @@ export class OperationsService {
     });
   }
 
-  /** Откат операции: создаёт REVERSAL, применяющий обратное изменение к остаткам. */
-  async reverse(id: string, actor: Actor) {
+  /** Откат операции: создаёт REVERSAL, применяющий обратное изменение к остаткам.
+   *  Администратор откатывает любую операцию; оператор — только свои. */
+  async reverse(id: string, actor: { email: string; role?: string }) {
     const op = await this.prisma.operation.findUnique({ where: { id } });
     if (!op) throw new NotFoundException('Операция не найдена');
+    if (actor.role !== Role.ADMINISTRATOR && op.userEmail !== actor.email)
+      throw new ForbiddenException('Оператор может откатывать только свои операции');
     if (op.type === OperationType.REVERSAL)
       throw new BadRequestException('Нельзя откатить откат');
     const already = await this.prisma.operation.findFirst({ where: { reversalOfId: id } });

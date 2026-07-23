@@ -409,7 +409,7 @@ export default function InventoryPage() {
 
         {tab === 'writeoff' && <WriteoffPanel onDone={reload} />}
 
-        {tab === 'journal' && <JournalPanel canReverse onDone={reload} />}
+        {tab === 'journal' && <JournalPanel me={me} onDone={reload} />}
 
         {tab === 'reports' && <ReportsPanel />}
 

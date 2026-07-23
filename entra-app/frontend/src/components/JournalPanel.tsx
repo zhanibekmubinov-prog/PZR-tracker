@@ -24,13 +24,19 @@ const TYPE_META: Record<string, { label: string; cls: string }> = {
 const loc = (site: string | null, bucket: string | null) =>
   site ? `${site}${bucket ? ` · ${BUCKET_LABEL[bucket] || bucket}` : ''}` : '—';
 
+type Me = { role?: string; email?: string } | null;
+
 export default function JournalPanel({
-  canReverse,
+  me,
   onDone,
 }: {
-  canReverse: boolean;
+  me: Me;
   onDone: () => void;
 }) {
+  // Кто может откатывать: админ — любую операцию, оператор — только свои.
+  const canReverseAny = me?.role === 'ADMINISTRATOR' || me?.role === 'OPERATOR';
+  const canReverseRow = (o: any) =>
+    me?.role === 'ADMINISTRATOR' || (me?.role === 'OPERATOR' && o.userEmail === me?.email);
   const [rows, setRows] = useState<any[]>([]);
   const [sites, setSites] = useState<{ id: string; name: string }[]>([]);
   const [search, setSearch] = useState('');
@@ -153,7 +159,7 @@ export default function JournalPanel({
               <th>Куда</th>
               <th style={{ textAlign: 'right' }}>Кол-во</th>
               <th>Комментарий</th>
-              {canReverse && <th></th>}
+              {canReverseAny && <th></th>}
             </tr>
           </thead>
           <tbody>
@@ -175,16 +181,18 @@ export default function JournalPanel({
                   <td className="muted">{loc(o.toSite, o.toBucket)}</td>
                   <td style={{ textAlign: 'right', fontWeight: 700 }}>{fmt(o.quantity)}</td>
                   <td className="muted">{o.comment || ''}</td>
-                  {canReverse && (
+                  {canReverseAny && (
                     <td>
                       {o.reversed ? (
                         <span className="muted" style={{ fontSize: 12 }}>откачено</span>
-                      ) : o.isReversal ? (
+                      ) : o.type === 'REVERSAL' ? (
                         ''
-                      ) : (
+                      ) : canReverseRow(o) ? (
                         <button className="link-btn" onClick={() => reverse(o.id)}>
                           ↩ откатить
                         </button>
+                      ) : (
+                        ''
                       )}
                     </td>
                   )}
@@ -193,7 +201,7 @@ export default function JournalPanel({
             })}
             {!loading && rows.length === 0 && (
               <tr>
-                <td colSpan={canReverse ? 9 : 8} className="muted" style={{ textAlign: 'center', padding: 20 }}>
+                <td colSpan={canReverseAny ? 9 : 8} className="muted" style={{ textAlign: 'center', padding: 20 }}>
                   Операций не найдено
                 </td>
               </tr>

@@ -85,11 +85,11 @@ export class OperationsController {
     return this.ops.addEquipment(dto, user);
   }
 
-  /** Откат операции (только Администратор). */
+  /** Откат операции: Администратор — любую, Оператор — только свою. */
   @Post(':id/reverse')
   @UseGuards(RolesGuard)
-  @Roles(Role.ADMINISTRATOR)
-  reverse(@Param('id') id: string, @CurrentUser() user: { email: string }) {
+  @Roles(Role.ADMINISTRATOR, Role.OPERATOR)
+  reverse(@Param('id') id: string, @CurrentUser() user: { email: string; role: string }) {
     return this.ops.reverse(id, user);
   }
 }
