@@ -12,7 +12,9 @@ export const msalConfig: Configuration = {
     postLogoutRedirectUri: process.env.NEXT_PUBLIC_REDIRECT_URI || 'http://localhost:3000',
   },
   cache: {
-    cacheLocation: 'sessionStorage', // сессия завершается при закрытии вкладки
+    // localStorage — вход сохраняется между перезапусками браузера,
+    // повторно логиниться каждый раз не нужно.
+    cacheLocation: 'localStorage',
     storeAuthStateInCookie: false,
   },
 };

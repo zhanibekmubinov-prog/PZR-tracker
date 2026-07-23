@@ -7,7 +7,6 @@ import { getTokens } from '@/lib/token';
 import { fetchGraphProfile } from '@/lib/graph';
 import { apiLogin, ApiError } from '@/lib/api';
 import { setApiTokenProvider } from '@/lib/apiClient';
-import { useIdleLogout } from '@/lib/useIdleLogout';
 import { ALLOWED_DOMAIN, ACCESS_DENIED_MESSAGE, loginRequest } from '@/authConfig';
 
 const DEV_MODE = process.env.NEXT_PUBLIC_DEV_MODE === 'true';
@@ -30,8 +29,6 @@ function Gate({ children }: { children: React.ReactNode }) {
   const [phase, setPhase] = useState<'loading' | 'waking' | 'denied' | 'ready' | 'error'>('loading');
   const [errMsg, setErrMsg] = useState('');
   const didInit = useRef(false);
-
-  useIdleLogout(30);
 
   useEffect(() => {
     if (!isAuthenticated) {
