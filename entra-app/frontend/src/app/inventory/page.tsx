@@ -281,8 +281,7 @@ export default function InventoryPage() {
         {menuOpen && <div className="side-overlay" onClick={() => setMenuOpen(false)} />}
         <aside className={'sidebar' + (menuOpen ? ' open' : '')}>
           <div className="brand">
-            <span className="brand-logo">CIS</span>
-            <span className="brand-name">Caspian Integrated Services</span>
+            <img src="/cis-logo.svg" alt="Caspian Integrated Services" className="brand-logo-img" />
           </div>
           <nav className="side-nav">
             {visibleNav.map((n) => (
@@ -307,7 +306,7 @@ export default function InventoryPage() {
         <div className="main-col">
           <div className="mobile-bar">
             <button className="burger" aria-label="Меню" onClick={() => setMenuOpen(true)}>☰</button>
-            <span className="brand-logo">CIS</span>
+            <img src="/cis-logo.svg" alt="CIS" className="brand-logo-img mobile" />
             <span className="mobile-title">{activeLabel}</span>
           </div>
           <header className="topbar">
