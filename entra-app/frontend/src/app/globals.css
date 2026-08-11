@@ -112,6 +112,7 @@ body {
 }
 .login-submit:hover { transform: translateY(-1px); box-shadow: 0 18px 34px rgba(11,37,69,.42); }
 .login-submit:active { transform: translateY(0); }
+.login-submit:disabled { opacity: .7; cursor: default; transform: none; }
 .ms-logo { width: 20px; height: 20px; display: inline-block; }
 .login-foot { margin-top: 20px; font-size: 12px; color: rgba(30,36,60,.68); }
 .err-box { background: rgba(254,242,242,.9); color: var(--red); border: 1px solid #fecaca; border-radius: 10px; padding: 12px 14px; font-size: 13.5px; margin-bottom: 16px; text-align: left; }

@@ -36,17 +36,33 @@ function LoginInner() {
   const isAuthenticated = useIsAuthenticated();
   const router = useRouter();
   const [email, setEmail] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (isAuthenticated) router.replace('/inventory');
   }, [isAuthenticated, router]);
 
   const signIn = () => {
+    const mail = email.trim();
+    // Проверяем сами (браузерная проверка молча блокировала отправку по Enter)
+    if (mail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) {
+      setErr('Проверьте адрес почты');
+      return;
+    }
+    if (mail && !mail.toLowerCase().endsWith('@' + ALLOWED_DOMAIN.toLowerCase())) {
+      setErr(`Используйте корпоративную почту @${ALLOWED_DOMAIN}`);
+      return;
+    }
+    setErr('');
+    setBusy(true);
     // Пароль вводится на стороне Microsoft — мы его не собираем.
     // Введённая почта передаётся как подсказка (login_hint).
-    instance
-      .loginRedirect({ ...loginRequest, loginHint: email.trim() || undefined })
-      .catch((e) => console.error(e));
+    instance.loginRedirect({ ...loginRequest, loginHint: mail || undefined }).catch((e) => {
+      console.error(e);
+      setErr('Не удалось перейти к входу Microsoft');
+      setBusy(false);
+    });
   };
 
   const onSubmit = (e: React.FormEvent) => {
@@ -56,7 +72,7 @@ function LoginInner() {
 
   return (
     <div className="login-wrap">
-      <form className="login-glass" onSubmit={onSubmit}>
+      <form className="login-glass" onSubmit={onSubmit} noValidate>
         <div className="login-avatar" aria-hidden>
           <UserIcon />
         </div>
@@ -77,11 +93,24 @@ function LoginInner() {
             autoComplete="username"
             placeholder="Корпоративная почта"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            autoFocus
+            onChange={(e) => {
+              setEmail(e.target.value);
+              setErr('');
+            }}
+            onKeyDown={(e) => {
+              // Вход по Enter прямо из поля почты
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                signIn();
+              }
+            }}
           />
         </div>
 
-        <button type="submit" className="login-submit">
+        {err && <div className="err-box">{err}</div>}
+
+        <button type="submit" className="login-submit" disabled={busy}>
           <span className="ms-logo" aria-hidden>
             <svg viewBox="0 0 21 21" width="20" height="20">
               <rect x="1" y="1" width="9" height="9" fill="#f25022" />
@@ -90,10 +119,12 @@ function LoginInner() {
               <rect x="11" y="11" width="9" height="9" fill="#ffb900" />
             </svg>
           </span>
-          Войти через Microsoft
+          {busy ? 'Переход к Microsoft…' : 'Войти'}
         </button>
 
-        <div className="login-foot">Пароль вводится на защищённой странице Microsoft.</div>
+        <div className="login-foot">
+          Нажмите <b>Enter</b> или кнопку «Войти» — пароль вводится на защищённой странице Microsoft.
+        </div>
       </form>
     </div>
   );
