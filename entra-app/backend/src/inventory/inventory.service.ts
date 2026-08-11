@@ -62,7 +62,15 @@ export class InventoryService {
     // Пороги уведомлений из настроек + расчёт предупреждений.
     const settingRows = await this.prisma.appSetting.findMany({
       where: {
-        key: { in: ['threshold.defectNkt', 'threshold.repairPackers', 'threshold.repairAgrp'] },
+        key: {
+          in: [
+            'threshold.defectNkt',
+            'threshold.repairPackers',
+            'threshold.repairAgrp',
+            'tripLimit.PACKER',
+            'tripLimit.AGRP',
+          ],
+        },
       },
     });
     const s = new Map(settingRows.map((r) => [r.key, Number(r.value) || 0]));
@@ -88,6 +96,32 @@ export class InventoryService {
         text: `АГРП на ремонте: ${specialByCategory.AGRP} — превышен лимит ${thresholds.repairAgrp}`,
       });
 
+    // Предупреждения по лимиту рейсов (пакеры, АГРП)
+    const tripLimits: Record<string, number> = {
+      PACKER: s.get('tripLimit.PACKER') ?? 10,
+      AGRP: s.get('tripLimit.AGRP') ?? 8,
+    };
+    const CAT_NAME: Record<string, string> = { PACKER: 'Пакеры', AGRP: 'АГРП' };
+    const units = await this.prisma.serialUnit.findMany({
+      where: { position: { category: { in: ['PACKER', 'AGRP'] } } },
+      include: { position: true },
+    });
+    const overLimit: Record<string, string[]> = { PACKER: [], AGRP: [] };
+    for (const u of units) {
+      const limit = tripLimits[u.position.category] || 0;
+      if (limit > 0 && u.trips >= limit) overLimit[u.position.category].push(u.serial);
+    }
+    for (const cat of ['PACKER', 'AGRP']) {
+      const list = overLimit[cat];
+      if (list.length)
+        alerts.push({
+          level: 'red',
+          text: `${CAT_NAME[cat]} — достигнут лимит рейсов (${tripLimits[cat]}): ${list
+            .slice(0, 8)
+            .join(', ')}${list.length > 8 ? ` и ещё ${list.length - 8}` : ''} — требуется обслуживание`,
+        });
+    }
+
     return {
       total,
       byCategory,
@@ -98,6 +132,8 @@ export class InventoryService {
       repairPackers: specialByCategory.PACKER, // пакеры на ремонте
       repairAgrp: specialByCategory.AGRP, // АГРП на ремонте
       thresholds,
+      tripLimits,
+      unitsOverLimit: overLimit.PACKER.length + overLimit.AGRP.length,
       alerts,
       byDistrict: [...districtMap.entries()]
         .map(([district, quantity]) => ({

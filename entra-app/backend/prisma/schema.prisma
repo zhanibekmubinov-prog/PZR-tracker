@@ -233,16 +233,18 @@ model InventoryLine {
 
 model SerialUnit {
   id         String   @id @default(cuid()) @db.NVarChar(30)
-  serial     String   @unique @db.NVarChar(100)
+  serial     String   @unique @db.NVarChar(100) // инвентарный номер
   positionId String   @db.NVarChar(30)
   position   Position @relation(fields: [positionId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   siteId     String?  @db.NVarChar(30)
   bucket     String?  @db.NVarChar(20)
   status     String   @default("in_stock") @db.NVarChar(30)
+  trips      Int      @default(0) // количество рейсов (спусков в скважину)
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
   @@index([positionId])
+  @@index([siteId])
 }
 
 model AppSetting {

@@ -7,6 +7,9 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   'threshold.repairPackers': '20',
   'threshold.repairAgrp': '10',
   'session.idleMinutes': '30',
+  // Лимит рейсов (спусков в скважину) до обязательного обслуживания
+  'tripLimit.PACKER': '10',
+  'tripLimit.AGRP': '8',
 };
 
 @Injectable()

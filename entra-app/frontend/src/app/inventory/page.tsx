@@ -13,6 +13,7 @@ import SettingsPanel from '@/components/SettingsPanel';
 import ReportsPanel from '@/components/ReportsPanel';
 import UsersPanel from '@/components/UsersPanel';
 import WriteoffPanel from '@/components/WriteoffPanel';
+import UnitsPanel from '@/components/UnitsPanel';
 
 const fmt = (n: number) => (n || 0).toLocaleString('ru-RU');
 
@@ -164,6 +165,7 @@ const NAV: { key: string; label: string; icon: string }[] = [
   { key: 'dash', label: 'Дашборд', icon: '◧' },
   { key: 'sites', label: 'Объекты', icon: '◎' },
   { key: 'nomen', label: 'Номенклатура', icon: '▤' },
+  { key: 'units', label: 'Пакеры и АГРП', icon: '⛭' },
   { key: 'move', label: 'Перемещение', icon: '⇄' },
   { key: 'writeoff', label: 'Списание', icon: '⊖' },
   { key: 'journal', label: 'Журнал', icon: '❏' },
@@ -175,7 +177,7 @@ const NAV: { key: string; label: string; icon: string }[] = [
 export default function InventoryPage() {
   const { t } = useI18n();
   const [tab, setTab] = useState<
-    'dash' | 'sites' | 'nomen' | 'move' | 'writeoff' | 'journal' | 'reports' | 'users' | 'settings'
+    'dash' | 'sites' | 'nomen' | 'units' | 'move' | 'writeoff' | 'journal' | 'reports' | 'users' | 'settings'
   >('dash');
   const [dash, setDash] = useState<any>(null);
   const [sites, setSites] = useState<any[]>([]);
@@ -405,6 +407,8 @@ export default function InventoryPage() {
         )}
 
         {tab === 'move' && <MovePanel onDone={reload} />}
+
+        {tab === 'units' && <UnitsPanel me={me} onDone={reload} />}
 
         {tab === 'writeoff' && <WriteoffPanel onDone={reload} />}
 

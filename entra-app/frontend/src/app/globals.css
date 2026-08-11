@@ -497,6 +497,11 @@ textarea { min-height: 74px; resize: vertical; width: 100%; }
 .notif-msg { font-size: 14px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; margin-bottom: 8px; }
 .notif-item-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 
+/* Единицы с инвентарными номерами: достижение лимита рейсов */
+.unit-over td { background: rgba(211,58,58,.07); }
+.trips-over { color: var(--red); }
+.trips-badge { display: inline-block; margin-top: 2px; font-size: 10px; font-weight: 700; color: #fff; background: var(--red); border-radius: 8px; padding: 1px 6px; letter-spacing: .02em; }
+
 /* Поле должности в таблице пользователей */
 .job-input { width: 100%; min-width: 130px; padding: 6px 9px; border: 1px solid var(--border-2); border-radius: 7px; font-size: 13px; font-family: inherit; background: #fff; }
 .job-input:focus { outline: none; border-color: var(--brand, #12386a); }
