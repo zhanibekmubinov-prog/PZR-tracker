@@ -11,6 +11,7 @@ const ru: Dict = {
   'nav.dash': 'Дашборд',
   'nav.sites': 'Объекты',
   'nav.nomen': 'Номенклатура',
+  'nav.units': 'Пакеры и АГРП',
   'nav.move': 'Перемещение',
   'nav.writeoff': 'Списание',
   'nav.journal': 'Журнал',
