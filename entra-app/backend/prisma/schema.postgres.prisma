@@ -1,11 +1,24 @@
 // ============================================================================
-//  Схема базы данных InventoryCIS — PostgreSQL (Supabase).
+//  Схема базы данных InventoryCIS — вариант для PostgreSQL.
 //  Провайдер Prisma: postgresql.
 //
-//  Ранее схема была под Azure SQL (sqlserver); при переходе заменены:
+//  ЗАЧЕМ ЭТОТ ФАЙЛ: основная схема (schema.prisma) написана под Azure SQL.
+//  Если приложение разворачивается на PostgreSQL (Railway, Render, Supabase
+//  и т.п.) — используйте этот файл вместо schema.prisma.
+//
+//  Как перейти на PostgreSQL:
+//   1) заменить схему:      cp prisma/schema.postgres.prisma prisma/schema.prisma
+//   2) удалить старые миграции под SQL Server: rm -rf prisma/migrations
+//      (в migration_lock.toml провайдер должен стать postgresql)
+//   3) DATABASE_URL=postgresql://…  (у Railway — переменная из сервиса Postgres)
+//   4) создать схему и наполнить справочники:
+//         npx prisma migrate dev --name init
+//         npm run prisma:seed
+//
+//  Отличия от версии под Azure SQL (код приложения при этом НЕ меняется):
 //   - provider sqlserver -> postgresql;
 //   - @db.NVarChar(N) -> @db.VarChar(N), @db.NVarChar(Max) -> @db.Text;
-//   - перечисления по-прежнему строковые (см. src/constants.ts) — код не менялся.
+//   - перечисления по-прежнему строковые (см. src/constants.ts).
 // ============================================================================
 
 generator client {
