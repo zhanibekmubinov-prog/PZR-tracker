@@ -223,6 +223,22 @@ export class UnitsService {
     });
   }
 
+  /** Изменение инвентарного номера единицы (только администратор — проверка в контроллере). */
+  async updateSerial(id: string, serial: string) {
+    const clean = (serial || '').trim();
+    if (!clean) throw new BadRequestException('Укажите инвентарный номер');
+    if (clean.length > 100) throw new BadRequestException('Слишком длинный номер (макс. 100)');
+
+    const unit = await this.prisma.serialUnit.findUnique({ where: { id } });
+    if (!unit) throw new NotFoundException('Единица не найдена');
+    if (unit.serial === clean) return unit;
+
+    const clash = await this.prisma.serialUnit.findUnique({ where: { serial: clean } });
+    if (clash) throw new BadRequestException(`Инвентарный номер уже занят: ${clean}`);
+
+    return this.prisma.serialUnit.update({ where: { id }, data: { serial: clean } });
+  }
+
   /** Сброс счётчика рейсов (после обслуживания). */
   async resetTrips(id: string) {
     const unit = await this.prisma.serialUnit.findUnique({ where: { id } });

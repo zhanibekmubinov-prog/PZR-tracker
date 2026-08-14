@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '../auth/auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
@@ -44,6 +44,14 @@ export class UnitsController {
     @CurrentUser() user: { email: string },
   ) {
     return this.units.moveToSite(body?.unitIds, body?.toSiteId, user, body?.comment);
+  }
+
+  /** Изменение инвентарного номера (только Администратор). */
+  @Patch(':id/serial')
+  @UseGuards(RolesGuard)
+  @Roles(Role.ADMINISTRATOR)
+  updateSerial(@Param('id') id: string, @Body() body: { serial: string }) {
+    return this.units.updateSerial(id, body?.serial);
   }
 
   /** Сброс счётчика рейсов после обслуживания (только Администратор). */

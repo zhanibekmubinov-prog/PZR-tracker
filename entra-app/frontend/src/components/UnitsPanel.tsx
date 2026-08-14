@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { apiFetch, apiPost } from '@/lib/apiClient';
+import { apiFetch, apiPost, apiPatchJson } from '@/lib/apiClient';
 
 const CAT_LABEL: Record<string, string> = { PACKER: 'Пакеры', AGRP: 'АГРП' };
 const BUCKET_LABEL: Record<string, string> = {
@@ -68,6 +68,23 @@ export default function UnitsPanel({ me, onDone }: { me: any; onDone: () => void
       onDone();
     } catch (e: any) {
       setErr(`${u.serial}: ${e.message}`);
+    } finally {
+      setBusyId('');
+    }
+  };
+
+  // Смена инвентарного номера — только администратор
+  const saveSerial = async (u: Unit, value: string) => {
+    const next = value.trim();
+    if (!next || next === u.serial) return;
+    setBusyId(u.id);
+    setErr('');
+    try {
+      await apiPatchJson(`/units/${u.id}/serial`, { serial: next });
+      load();
+    } catch (e: any) {
+      setErr(`${u.serial}: ${e.message}`);
+      load(); // вернуть прежнее значение в поле
     } finally {
       setBusyId('');
     }
@@ -160,7 +177,21 @@ export default function UnitsPanel({ me, onDone }: { me: any; onDone: () => void
                 const movable = !!u.siteId && (inWell || atWellhead);
                 return (
                   <tr key={u.id} className={u.overLimit ? 'unit-over' : undefined}>
-                    <td style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{u.serial}</td>
+                    <td style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>
+                      {isAdmin ? (
+                        <input
+                          className="serial-input"
+                          defaultValue={u.serial}
+                          key={u.id + u.serial}
+                          disabled={busyId === u.id}
+                          title="Изменить инвентарный номер (администратор)"
+                          onBlur={(e) => saveSerial(u, e.target.value)}
+                          onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+                        />
+                      ) : (
+                        u.serial
+                      )}
+                    </td>
                     <td>{CAT_LABEL[u.category] || u.category}</td>
                     <td className="muted">{u.position}</td>
                     <td>

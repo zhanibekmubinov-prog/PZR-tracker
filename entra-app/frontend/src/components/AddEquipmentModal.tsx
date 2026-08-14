@@ -32,6 +32,7 @@ export default function AddEquipmentModal({ onClose, onDone }: { onClose: () => 
   const [bucket, setBucket] = useState('BASE');
   const [qty, setQty] = useState('');
   const [comment, setComment] = useState('');
+  const [serials, setSerials] = useState(''); // инвентарные номера (пакеры/АГРП)
 
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -52,10 +53,21 @@ export default function AddEquipmentModal({ onClose, onDone }: { onClose: () => 
   );
 
   const qn = Math.trunc(Number(qty)) || 0;
+  // Пакеры и АГРП учитываются поштучно — можно сразу задать инвентарные номера
+  const needsSerials = category === 'PACKER' || category === 'AGRP';
+  const serialList = serials
+    .split(/[\n,;]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const serialsMismatch = needsSerials && serialList.length > 0 && serialList.length !== qn;
+  const serialsDuplicate = needsSerials && new Set(serialList).size !== serialList.length;
+
   const canSubmit =
     !busy &&
     !!siteId &&
     qn > 0 &&
+    !serialsMismatch &&
+    !serialsDuplicate &&
     (mode === 'existing' ? !!positionId : !!name.trim());
 
   const submit = async () => {
@@ -66,13 +78,21 @@ export default function AddEquipmentModal({ onClose, onDone }: { onClose: () => 
       const payload: any = { siteId, bucket, quantity: qn, comment: comment.trim() || undefined };
       if (mode === 'existing') payload.positionId = positionId;
       else payload.newPosition = { category, displayName: name.trim(), size: size.trim() || undefined, thread: thread.trim() || undefined };
+      if (needsSerials && serialList.length > 0) payload.serials = serialList;
       await apiPost('/operations/initial', payload);
-      setOk('Оборудование добавлено');
+      setOk(
+        needsSerials
+          ? serialList.length > 0
+            ? `Добавлено: ${serialList.join(', ')}`
+            : 'Оборудование добавлено, инвентарные номера присвоены автоматически'
+          : 'Оборудование добавлено',
+      );
       onDone();
       setQty('');
       setName('');
       setSize('');
       setThread('');
+      setSerials('');
       // обновим список позиций (мог появиться новый тип)
       apiFetch('/operations/form-data').then((d) => setPositions(d.positions)).catch(() => {});
     } catch (e: any) {
@@ -183,6 +203,32 @@ export default function AddEquipmentModal({ onClose, onDone }: { onClose: () => 
               <input className="full" value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Основание / примечание" />
             </div>
           </div>
+
+          {needsSerials && (
+            <div className="field">
+              <label>
+                Инвентарные номера {qn > 0 ? `(нужно ${qn})` : ''} — необязательно
+              </label>
+              <textarea
+                className="full"
+                rows={Math.min(Math.max(qn || 1, 2), 6)}
+                value={serials}
+                onChange={(e) => setSerials(e.target.value)}
+                placeholder={'По одному в строке, напр.:\nПК-0101\nПК-0102\n\nОставьте пустым — номера присвоятся автоматически'}
+              />
+              {serialList.length > 0 && (
+                <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
+                  Указано номеров: <b>{serialList.length}</b>
+                </div>
+              )}
+              {serialsMismatch && (
+                <div className="msg-err">
+                  Номеров {serialList.length}, а количество {qn} — должно совпадать
+                </div>
+              )}
+              {serialsDuplicate && <div className="msg-err">Номера повторяются</div>}
+            </div>
+          )}
 
           <div className="toolbar" style={{ marginTop: 8 }}>
             <button className="btn" disabled={!canSubmit} onClick={submit}>

@@ -531,6 +531,11 @@ textarea { min-height: 74px; resize: vertical; width: 100%; }
 .trips-over { color: var(--red); }
 .trips-badge { display: inline-block; margin-top: 2px; font-size: 10px; font-weight: 700; color: #fff; background: var(--red); border-radius: 8px; padding: 1px 6px; letter-spacing: .02em; }
 
+/* Поле инвентарного номера (правит администратор) */
+.serial-input { width: 110px; padding: 5px 8px; border: 1px solid var(--border-2); border-radius: 7px; font: inherit; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; background: #fff; }
+.serial-input:focus { outline: none; border-color: #12386a; }
+.serial-input:disabled { opacity: .6; }
+
 /* Поле должности в таблице пользователей */
 .job-input { width: 100%; min-width: 130px; padding: 6px 9px; border: 1px solid var(--border-2); border-radius: 7px; font-size: 13px; font-family: inherit; background: #fff; }
 .job-input:focus { outline: none; border-color: var(--brand, #12386a); }

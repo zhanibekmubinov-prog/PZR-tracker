@@ -70,6 +70,8 @@ export interface AddEquipmentDto {
   bucket: string;
   quantity: number;
   comment?: string;
+  // Инвентарные номера для пакеров и АГРП. Если не заданы — присвоятся автоматически.
+  serials?: string[];
 }
 
 export interface JournalQuery {
@@ -394,6 +396,52 @@ export class OperationsService {
       }
 
       await this.changeStock(tx, dto.siteId, positionId, dto.bucket, quantity);
+
+      // Пакеры и АГРП учитываются поштучно — заводим инвентарные номера
+      const pos = await tx.position.findUnique({ where: { id: positionId } });
+      const serialPrefix: Record<string, string> = { PACKER: 'ПК', AGRP: 'АГ' };
+      if (pos && serialPrefix[pos.category]) {
+        const given = (dto.serials || []).map((s) => (s || '').trim()).filter(Boolean);
+        if (given.length > 0 && given.length !== quantity)
+          throw new BadRequestException(
+            `Указано номеров: ${given.length}, а количество: ${quantity} — должно совпадать`,
+          );
+        if (new Set(given).size !== given.length)
+          throw new BadRequestException('Инвентарные номера повторяются');
+
+        let serials = given;
+        if (serials.length === 0) {
+          // Автонумерация: продолжаем с максимального существующего номера категории
+          const prefix = serialPrefix[pos.category];
+          const existing = await tx.serialUnit.findMany({
+            where: { serial: { startsWith: prefix } },
+            select: { serial: true },
+          });
+          let max = 0;
+          for (const e of existing) {
+            const m = e.serial.match(/(\d+)\s*$/);
+            if (m) max = Math.max(max, Number(m[1]));
+          }
+          serials = Array.from({ length: quantity }, (_, i) => `${prefix}-${String(max + i + 1).padStart(4, '0')}`);
+        } else {
+          const clash = await tx.serialUnit.findFirst({ where: { serial: { in: serials } } });
+          if (clash) throw new BadRequestException(`Инвентарный номер уже занят: ${clash.serial}`);
+        }
+
+        for (const serial of serials) {
+          await tx.serialUnit.create({
+            data: {
+              serial,
+              positionId,
+              siteId: dto.siteId,
+              bucket: dto.bucket,
+              status: dto.bucket === Bucket.INWELL ? 'in_well' : 'in_stock',
+              trips: 0,
+            },
+          });
+        }
+      }
+
       return tx.operation.create({
         data: {
           type: OperationType.INITIAL,
