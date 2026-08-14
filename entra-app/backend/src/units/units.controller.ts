@@ -35,6 +35,17 @@ export class UnitsController {
     return this.units.move(id, body?.target, user);
   }
 
+  /** Перемещение выбранных единиц на другой объект (Оператор/Администратор). */
+  @Post('move-to-site')
+  @UseGuards(RolesGuard)
+  @Roles(Role.ADMINISTRATOR, Role.OPERATOR)
+  moveToSite(
+    @Body() body: { unitIds: string[]; toSiteId: string; comment?: string },
+    @CurrentUser() user: { email: string },
+  ) {
+    return this.units.moveToSite(body?.unitIds, body?.toSiteId, user, body?.comment);
+  }
+
   /** Сброс счётчика рейсов после обслуживания (только Администратор). */
   @Post(':id/reset-trips')
   @UseGuards(RolesGuard)

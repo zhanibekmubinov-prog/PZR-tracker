@@ -145,6 +145,84 @@ export class UnitsService {
     });
   }
 
+  /**
+   * Перемещение конкретных единиц (по инвентарным номерам) на другой объект.
+   * Единицы зачисляются на «устье» объекта-приёмника — как и обычное перемещение.
+   * Счётчик рейсов не меняется (рейс считается только при спуске в скважину).
+   */
+  async moveToSite(unitIds: string[], toSiteId: string, actor: Actor, comment?: string) {
+    const ids = [...new Set((unitIds || []).filter(Boolean))];
+    if (ids.length === 0) throw new BadRequestException('Выберите хотя бы одну единицу');
+
+    const toSite = await this.prisma.site.findUnique({ where: { id: toSiteId } });
+    if (!toSite) throw new NotFoundException('Объект-приёмник не найден');
+
+    const units = await this.prisma.serialUnit.findMany({
+      where: { id: { in: ids } },
+      include: { position: true },
+    });
+    if (units.length !== ids.length) throw new NotFoundException('Некоторые единицы не найдены');
+    for (const u of units) {
+      if (!u.siteId) throw new BadRequestException(`${u.serial}: не указан объект`);
+      if (u.siteId === toSiteId)
+        throw new BadRequestException(`${u.serial}: уже находится на этом объекте`);
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      for (const u of units) {
+        const from = u.bucket;
+        // Списываем единицу с исходной локации объекта-источника
+        if (from) {
+          const src = await tx.stock.findUnique({
+            where: {
+              siteId_positionId_bucket: { siteId: u.siteId!, positionId: u.positionId, bucket: from },
+            },
+          });
+          if (!src || src.quantity < 1)
+            throw new BadRequestException(`${u.serial}: остаток в исходной локации не найден`);
+          await tx.stock.update({ where: { id: src.id }, data: { quantity: src.quantity - 1 } });
+        }
+        // Зачисляем на устье приёмника
+        const dst = await tx.stock.findUnique({
+          where: {
+            siteId_positionId_bucket: {
+              siteId: toSiteId,
+              positionId: u.positionId,
+              bucket: Bucket.WELLHEAD,
+            },
+          },
+        });
+        if (dst) {
+          await tx.stock.update({ where: { id: dst.id }, data: { quantity: dst.quantity + 1 } });
+        } else {
+          await tx.stock.create({
+            data: { siteId: toSiteId, positionId: u.positionId, bucket: Bucket.WELLHEAD, quantity: 1 },
+          });
+        }
+
+        await tx.serialUnit.update({
+          where: { id: u.id },
+          data: { siteId: toSiteId, bucket: Bucket.WELLHEAD, status: 'in_stock' },
+        });
+
+        await tx.operation.create({
+          data: {
+            type: OperationType.MOVE,
+            positionId: u.positionId,
+            fromSiteId: u.siteId,
+            fromBucket: from,
+            toSiteId,
+            toBucket: Bucket.WELLHEAD,
+            quantity: 1,
+            userEmail: actor.email,
+            comment: `${u.serial}: перемещение на ${toSite.name}${comment?.trim() ? ` — ${comment.trim()}` : ''}`,
+          },
+        });
+      }
+      return { moved: units.length, serials: units.map((u) => u.serial) };
+    });
+  }
+
   /** Сброс счётчика рейсов (после обслуживания). */
   async resetTrips(id: string) {
     const unit = await this.prisma.serialUnit.findUnique({ where: { id } });

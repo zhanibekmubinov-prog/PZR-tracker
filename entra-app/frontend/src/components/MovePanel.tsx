@@ -22,6 +22,18 @@ type Item = {
   available: number;
   byBucket: Record<string, number>;
 };
+type Unit = {
+  id: string;
+  serial: string;
+  positionId: string;
+  siteId: string | null;
+  bucket: string | null;
+  trips: number;
+  tripLimit: number;
+  overLimit: boolean;
+};
+// Категории, у которых есть инвентарные номера
+const SERIAL_CATS = ['PACKER', 'AGRP'];
 
 export default function MovePanel({ onDone }: { onDone: () => void }) {
   const [sites, setSites] = useState<Site[]>([]);
@@ -33,6 +45,9 @@ export default function MovePanel({ onDone }: { onDone: () => void }) {
   const [qty, setQty] = useState('');
   const [comment, setComment] = useState('');
   const [recent, setRecent] = useState<any[]>([]);
+  // инвентарные номера (пакеры/АГРП)
+  const [units, setUnits] = useState<Unit[]>([]);
+  const [pickedUnits, setPickedUnits] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [err, setErr] = useState('');
@@ -49,6 +64,8 @@ export default function MovePanel({ onDone }: { onDone: () => void }) {
   useEffect(() => {
     loadSites().catch((e) => setErr(e.message));
     loadRecent();
+    // инвентарные номера пакеров и АГРП — чтобы указывать конкретные единицы
+    apiFetch('/units').then(setUnits).catch(() => {});
   }, []);
 
   // Оборудование, которое реально есть на выбранном объекте
@@ -82,6 +99,7 @@ export default function MovePanel({ onDone }: { onDone: () => void }) {
   useEffect(() => {
     setPositionId('');
     setQty('');
+    setPickedUnits([]);
     loadItems(fromSiteId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fromSiteId]);
@@ -98,24 +116,57 @@ export default function MovePanel({ onDone }: { onDone: () => void }) {
   const selected = items.find((i) => i.positionId === positionId) || null;
   const available = selected?.available || 0;
   const qn = Math.trunc(Number(qty)) || 0;
+
+  // Для пакеров и АГРП перемещаем конкретные единицы по инвентарным номерам
+  const bySerial = !!selected && SERIAL_CATS.includes(selected.category);
+  const siteUnits = useMemo(
+    () =>
+      units
+        .filter((u) => u.positionId === positionId && u.siteId === fromSiteId && u.bucket !== 'SPECIAL')
+        .sort((a, b) => a.serial.localeCompare(b.serial, 'ru', { numeric: true })),
+    [units, positionId, fromSiteId],
+  );
+
+  const toggleUnit = (id: string) =>
+    setPickedUnits((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+
+  // По номерам — только если для позиции на объекте они действительно заведены
+  const useSerial = bySerial && siteUnits.length > 0;
+
   const canSubmit =
-    !!positionId && !!fromSiteId && !!toSiteId && fromSiteId !== toSiteId && qn > 0 && qn <= available && !busy;
+    !!positionId &&
+    !!fromSiteId &&
+    !!toSiteId &&
+    fromSiteId !== toSiteId &&
+    !busy &&
+    (useSerial ? pickedUnits.length > 0 : qn > 0 && qn <= available);
 
   const submit = async () => {
     setBusy(true);
     setMsg(null);
     try {
-      await apiPost('/operations/move', {
-        positionId,
-        fromSiteId,
-        toSiteId,
-        quantity: qn,
-        comment: comment.trim() || undefined,
-      });
-      setMsg({ ok: true, text: `Перемещено ${fmt(qn)} ед. на устье` });
+      if (useSerial) {
+        const r = await apiPost('/units/move-to-site', {
+          unitIds: pickedUnits,
+          toSiteId,
+          comment: comment.trim() || undefined,
+        });
+        setMsg({ ok: true, text: `Перемещено на устье: ${(r.serials || []).join(', ')}` });
+        apiFetch('/units').then(setUnits).catch(() => {});
+      } else {
+        await apiPost('/operations/move', {
+          positionId,
+          fromSiteId,
+          toSiteId,
+          quantity: qn,
+          comment: comment.trim() || undefined,
+        });
+        setMsg({ ok: true, text: `Перемещено ${fmt(qn)} ед. на устье` });
+      }
       setQty('');
       setComment('');
       setPositionId('');
+      setPickedUnits([]);
       loadItems(fromSiteId);
       loadRecent();
       onDone();
@@ -233,6 +284,7 @@ export default function MovePanel({ onDone }: { onDone: () => void }) {
                       onClick={() => {
                         setPositionId(i.positionId);
                         setQty('');
+                        setPickedUnits([]);
                       }}
                     >
                       <span className="pick-name">{i.displayName}</span>
@@ -252,20 +304,65 @@ export default function MovePanel({ onDone }: { onDone: () => void }) {
           )}
         </div>
 
+        {/* Пакеры и АГРП: выбор конкретных единиц по инвентарным номерам */}
+        {selected && bySerial && (
+          <div className="field" style={{ marginTop: 6 }}>
+            <label>
+              Инвентарные номера — выберите, что перемещаем
+              {pickedUnits.length > 0 && <> · выбрано: <b>{pickedUnits.length}</b></>}
+            </label>
+            {siteUnits.length === 0 ? (
+              <div className="pick-empty">
+                Для этой позиции на объекте не заведены инвентарные номера — переместите по количеству
+              </div>
+            ) : (
+              <>
+                <div className="serial-list">
+                  {siteUnits.map((u) => (
+                    <label key={u.id} className={'serial-chip' + (pickedUnits.includes(u.id) ? ' active' : '')}>
+                      <input
+                        type="checkbox"
+                        checked={pickedUnits.includes(u.id)}
+                        onChange={() => toggleUnit(u.id)}
+                      />
+                      <span className="serial-no">{u.serial}</span>
+                      <span className="serial-meta">
+                        {BUCKET_SHORT[u.bucket || ''] || u.bucket || '—'} · рейсов {u.trips}
+                        {u.tripLimit ? `/${u.tripLimit}` : ''}
+                      </span>
+                      {u.overLimit && <span className="serial-warn">лимит</span>}
+                    </label>
+                  ))}
+                </div>
+                <div className="toolbar" style={{ marginTop: 6 }}>
+                  <button className="btn ghost sm" onClick={() => setPickedUnits(siteUnits.map((u) => u.id))}>
+                    Выбрать все
+                  </button>
+                  <button className="btn ghost sm" disabled={!pickedUnits.length} onClick={() => setPickedUnits([])}>
+                    Снять выбор
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+
         {selected && (
           <div className="form-grid" style={{ marginTop: 6 }}>
-            <div className="field">
-              <label>Количество (доступно: {fmt(available)})</label>
-              <input
-                type="number"
-                className="full"
-                min={1}
-                max={available}
-                value={qty}
-                onChange={(e) => setQty(e.target.value)}
-                placeholder="0"
-              />
-            </div>
+            {!useSerial && (
+              <div className="field">
+                <label>Количество (доступно: {fmt(available)})</label>
+                <input
+                  type="number"
+                  className="full"
+                  min={1}
+                  max={available}
+                  value={qty}
+                  onChange={(e) => setQty(e.target.value)}
+                  placeholder="0"
+                />
+              </div>
+            )}
             <div className="field" style={{ gridColumn: 'span 2' }}>
               <label>Комментарий (необязательно)</label>
               <input

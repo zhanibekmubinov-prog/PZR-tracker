@@ -516,6 +516,16 @@ textarea { min-height: 74px; resize: vertical; width: 100%; }
   .pick-qty { margin-left: auto; }
 }
 
+/* Выбор инвентарных номеров при перемещении */
+.serial-list { display: flex; flex-wrap: wrap; gap: 8px; max-height: 220px; overflow-y: auto; padding: 4px; }
+.serial-chip { display: inline-flex; align-items: center; gap: 8px; padding: 7px 11px; border: 1px solid var(--border-2); border-radius: 10px; background: #fff; cursor: pointer; font-size: 13px; transition: background .12s ease, border-color .12s ease; }
+.serial-chip:hover { background: var(--hover); }
+.serial-chip.active { background: rgba(13,110,253,.1); border-color: #0d6efd; }
+.serial-chip input { margin: 0; }
+.serial-no { font-weight: 700; font-variant-numeric: tabular-nums; }
+.serial-meta { font-size: 11.5px; color: var(--muted); }
+.serial-warn { font-size: 10px; font-weight: 700; color: #fff; background: var(--red); border-radius: 7px; padding: 1px 5px; }
+
 /* Единицы с инвентарными номерами: достижение лимита рейсов */
 .unit-over td { background: rgba(211,58,58,.07); }
 .trips-over { color: var(--red); }
