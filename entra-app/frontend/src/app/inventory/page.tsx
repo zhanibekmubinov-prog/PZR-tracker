@@ -192,6 +192,8 @@ export default function InventoryPage() {
   const [addOpen, setAddOpen] = useState(false);
   // Детализация карточки: категория целиком ({kind:'category'}) или локация ({kind:'bucket'})
   const [statDetail, setStatDetail] = useState<any>(null);
+  // Единицы с инвентарными номерами (пакеры/АГРП) — чтобы видеть, что где стоит
+  const [units, setUnits] = useState<any[]>([]);
   const isAdmin = me?.role === 'ADMINISTRATOR';
 
   const reload = useCallback(() => {
@@ -201,6 +203,7 @@ export default function InventoryPage() {
         setSites(s);
         setPositions(p);
         setErr('');
+        apiFetch('/units').then(setUnits).catch(() => {});
       })
       .catch((e) => setErr(e.message));
   }, []);
@@ -222,6 +225,7 @@ export default function InventoryPage() {
         setPositions(p);
         setErr('');
         setWaking(false);
+        apiFetch('/units').then(setUnits).catch(() => {});
       } catch (e: any) {
         if (cancelled) return;
         if (attempt < 12) {
@@ -531,6 +535,16 @@ export default function InventoryPage() {
             .sort((a: any, b: any) => b.qty - a.qty);
         }
 
+        // Конкретные единицы (пакеры/АГРП) в этом разрезе — видно, что где стоит
+        const scopeCat = isCat ? (sd.cat === 'ALL' ? null : sd.cat) : (sd.cat as string | undefined) || null;
+        const scopeBucket = isCat ? null : (sd.bucket as string);
+        const scopeUnits = units.filter(
+          (u) =>
+            (!scopeCat || u.category === scopeCat) &&
+            (!scopeBucket || u.bucket === scopeBucket) &&
+            (scopeCat ? true : u.category === 'PACKER' || u.category === 'AGRP'),
+        );
+
         return (
           <div className="imodal-bg" onClick={() => setStatDetail(null)}>
             <div className="imodal" onClick={(e) => e.stopPropagation()}>
@@ -562,6 +576,48 @@ export default function InventoryPage() {
                         <b>{fmt(r.value)}</b>
                       </div>
                     ))}
+                  </>
+                )}
+
+                {scopeUnits.length > 0 && (
+                  <>
+                    <h4 style={{ marginTop: 16 }}>Инвентарные номера ({scopeUnits.length})</h4>
+                    <div className="table-wrap">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>Инв. номер</th>
+                            <th>Тип</th>
+                            <th>Объект</th>
+                            <th>Местонахождение</th>
+                            <th style={{ textAlign: 'right' }}>Рейсы</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {scopeUnits.map((u: any) => (
+                            <tr key={u.id}>
+                              <td style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{u.serial}</td>
+                              <td className="muted">{t('cat.' + u.category)} · {u.position}</td>
+                              <td>{u.siteName || '—'}</td>
+                              <td>
+                                {u.bucket ? (
+                                  <>
+                                    <span className="idot" style={{ background: BUCKET_COLOR[u.bucket] }} />
+                                    {t('bucket.' + u.bucket)}
+                                  </>
+                                ) : (
+                                  '—'
+                                )}
+                              </td>
+                              <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                                <b className={u.overLimit ? 'trips-over' : undefined}>{u.trips}</b>
+                                <span className="muted">/{u.tripLimit || '—'}</span>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
                   </>
                 )}
 
