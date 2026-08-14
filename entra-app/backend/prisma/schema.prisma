@@ -1,12 +1,18 @@
 // ============================================================================
-//  Схема базы данных InventoryCIS — Microsoft Azure SQL Database (SQL Server).
-//  Провайдер Prisma: sqlserver (T-SQL). PostgreSQL не используется.
+//  Схема базы данных InventoryCIS — PostgreSQL.
+//  Провайдер Prisma: postgresql (подходит для Railway, Render, Supabase и др.).
 //
-//  Особенности SQL Server, учтённые в схеме:
-//   - нет нативных enum -> перечисления хранятся как строки (см. src/constants.ts);
-//   - нет типа Json -> ImportRow.raw хранится строкой (NVARCHAR(MAX));
-//   - длина ключевых/уникальных/индексируемых строк ограничена (<900 байт);
-//   - внешние ключи заданы с NoAction, чтобы избежать конфликтов каскадных путей.
+//  Подключение задаётся переменной DATABASE_URL (см. .env.example):
+//    DATABASE_URL="postgresql://<user>:<password>@<host>:5432/<database>"
+//
+//  Первый запуск на чистой базе:
+//    npx prisma migrate deploy     # создать таблицы
+//    npm run prisma:seed           # справочники: номенклатура, районы, объекты
+//
+//  Особенности:
+//   - перечисления хранятся строками (см. src/constants.ts) — без nativeEnum;
+//   - ранее проект работал на Azure SQL; при переходе заменены provider и типы
+//     (@db.NVarChar -> @db.VarChar / @db.Text). Код приложения не менялся.
 // ============================================================================
 
 generator client {
@@ -14,20 +20,20 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlserver"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
 model User {
-  id          String    @id @default(cuid()) @db.NVarChar(30)
-  oid         String    @unique @db.NVarChar(64)
-  email       String    @unique @db.NVarChar(320)
+  id          String    @id @default(cuid()) @db.VarChar(30)
+  oid         String    @unique @db.VarChar(64)
+  email       String    @unique @db.VarChar(320)
   name        String
   jobTitle    String?
   department  String?
-  photoBase64 String?   @db.NVarChar(Max)
-  role        String    @default("VIEWER") @db.NVarChar(30)
-  status      String    @default("active") @db.NVarChar(30)
+  photoBase64 String?   @db.Text
+  role        String    @default("VIEWER") @db.VarChar(30)
+  status      String    @default("active") @db.VarChar(30)
   lastLoginAt DateTime?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
@@ -41,14 +47,14 @@ model User {
 // Обращения пользователей: сообщения об ошибках (BUG) и жалобы (COMPLAINT).
 // Видны только администратору; служат источником уведомлений для админа.
 model Ticket {
-  id          String    @id @default(cuid()) @db.NVarChar(30)
-  type        String    @db.NVarChar(20)  // BUG | COMPLAINT
-  message     String    @db.NVarChar(Max)
-  status      String    @default("OPEN") @db.NVarChar(20) // OPEN | RESOLVED
+  id          String    @id @default(cuid()) @db.VarChar(30)
+  type        String    @db.VarChar(20)  // BUG | COMPLAINT
+  message     String    @db.Text
+  status      String    @default("OPEN") @db.VarChar(20) // OPEN | RESOLVED
   readByAdmin Boolean   @default(false)
-  userId      String?   @db.NVarChar(30)
+  userId      String?   @db.VarChar(30)
   user        User?     @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  userEmail   String    @db.NVarChar(320)
+  userEmail   String    @db.VarChar(320)
   userName    String?
   createdAt   DateTime  @default(now())
   resolvedAt  DateTime?
@@ -58,10 +64,10 @@ model Ticket {
 }
 
 model LoginLog {
-  id        String   @id @default(cuid()) @db.NVarChar(30)
+  id        String   @id @default(cuid()) @db.VarChar(30)
   user      User?    @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  userId    String?  @db.NVarChar(30)
-  email     String   @db.NVarChar(320)
+  userId    String?  @db.VarChar(30)
+  email     String   @db.VarChar(320)
   success   Boolean
   reason    String?
   ip        String?
@@ -74,17 +80,17 @@ model LoginLog {
 }
 
 model District {
-  id        String   @id @default(cuid()) @db.NVarChar(30)
-  name      String   @unique @db.NVarChar(300)
+  id        String   @id @default(cuid()) @db.VarChar(30)
+  name      String   @unique @db.VarChar(300)
   createdAt DateTime @default(now())
   sites     Site[]
 }
 
 model Site {
-  id         String    @id @default(cuid()) @db.NVarChar(30)
-  name       String    @unique @db.NVarChar(300)
-  type       String    @default("FIELD") @db.NVarChar(30)
-  districtId String?   @db.NVarChar(30)
+  id         String    @id @default(cuid()) @db.VarChar(30)
+  name       String    @unique @db.VarChar(300)
+  type       String    @default("FIELD") @db.VarChar(30)
+  districtId String?   @db.VarChar(30)
   district   District? @relation(fields: [districtId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
@@ -98,9 +104,9 @@ model Site {
 }
 
 model Position {
-  id          String   @id @default(cuid()) @db.NVarChar(30)
-  category    String   @db.NVarChar(30)
-  code        String   @unique @db.NVarChar(200)
+  id          String   @id @default(cuid()) @db.VarChar(30)
+  category    String   @db.VarChar(30)
+  code        String   @unique @db.VarChar(200)
   displayName String
   size        String?
   thread      String?
@@ -117,12 +123,12 @@ model Position {
 }
 
 model Stock {
-  id         String   @id @default(cuid()) @db.NVarChar(30)
-  siteId     String   @db.NVarChar(30)
+  id         String   @id @default(cuid()) @db.VarChar(30)
+  siteId     String   @db.VarChar(30)
   site       Site     @relation(fields: [siteId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  positionId String   @db.NVarChar(30)
+  positionId String   @db.VarChar(30)
   position   Position @relation(fields: [positionId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  bucket     String   @db.NVarChar(20)
+  bucket     String   @db.VarChar(20)
   quantity   Int      @default(0)
   updatedAt  DateTime @updatedAt
 
@@ -132,31 +138,31 @@ model Stock {
 }
 
 model Operation {
-  id         String @id @default(cuid()) @db.NVarChar(30)
-  type       String @db.NVarChar(20)
-  positionId String @db.NVarChar(30)
+  id         String @id @default(cuid()) @db.VarChar(30)
+  type       String @db.VarChar(20)
+  positionId String @db.VarChar(30)
   position   Position @relation(fields: [positionId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
-  fromSiteId String? @db.NVarChar(30)
+  fromSiteId String? @db.VarChar(30)
   fromSite   Site?   @relation("OpFromSite", fields: [fromSiteId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  fromBucket String? @db.NVarChar(20)
-  toSiteId   String? @db.NVarChar(30)
+  fromBucket String? @db.VarChar(20)
+  toSiteId   String? @db.VarChar(30)
   toSite     Site?   @relation("OpToSite", fields: [toSiteId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  toBucket   String? @db.NVarChar(20)
+  toBucket   String? @db.VarChar(20)
 
   quantity  Int
   comment   String?
-  userId    String? @db.NVarChar(30)
+  userId    String? @db.VarChar(30)
   user      User?   @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  userEmail String  @db.NVarChar(320)
+  userEmail String  @db.VarChar(320)
 
-  importBatchId String?      @db.NVarChar(30)
+  importBatchId String?      @db.VarChar(30)
   importBatch   ImportBatch? @relation(fields: [importBatchId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  sessionId     String?      @db.NVarChar(30)
+  sessionId     String?      @db.VarChar(30)
   session       InventorySession? @relation(fields: [sessionId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   // Откат: ссылка на исходную операцию (без связи, чтобы не плодить каскадные пути SQL Server)
-  reversalOfId String? @db.NVarChar(30)
+  reversalOfId String? @db.VarChar(30)
 
   createdAt DateTime @default(now())
 
@@ -166,10 +172,10 @@ model Operation {
 }
 
 model ImportBatch {
-  id             String    @id @default(cuid()) @db.NVarChar(30)
-  userEmail      String    @db.NVarChar(320)
+  id             String    @id @default(cuid()) @db.VarChar(30)
+  userEmail      String    @db.VarChar(320)
   filename       String?
-  status         String    @default("PENDING") @db.NVarChar(20)
+  status         String    @default("PENDING") @db.VarChar(20)
   countNew       Int       @default(0)
   countUpdate    Int       @default(0)
   countUnchanged Int       @default(0)
@@ -182,30 +188,30 @@ model ImportBatch {
 }
 
 model ImportRow {
-  id           String      @id @default(cuid()) @db.NVarChar(30)
-  batchId      String      @db.NVarChar(30)
+  id           String      @id @default(cuid()) @db.VarChar(30)
+  batchId      String      @db.VarChar(30)
   batch        ImportBatch @relation(fields: [batchId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   rowNumber    Int
-  raw          String      @db.NVarChar(Max)
-  action       String      @db.NVarChar(20)
+  raw          String      @db.Text
+  action       String      @db.VarChar(20)
   message      String?
   siteName     String?
   positionCode String?
-  bucket       String?     @db.NVarChar(20)
+  bucket       String?     @db.VarChar(20)
   quantity     Int?
 
   @@index([batchId])
 }
 
 model InventorySession {
-  id              String    @id @default(cuid()) @db.NVarChar(30)
-  siteId          String    @db.NVarChar(30)
+  id              String    @id @default(cuid()) @db.VarChar(30)
+  siteId          String    @db.VarChar(30)
   site            Site      @relation(fields: [siteId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  status          String    @default("OPEN") @db.NVarChar(20)
-  startedById     String?   @db.NVarChar(30)
+  status          String    @default("OPEN") @db.VarChar(20)
+  startedById     String?   @db.VarChar(30)
   startedBy       User?     @relation("InventoryStartedBy", fields: [startedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  startedByEmail  String    @db.NVarChar(320)
-  approvedByEmail String?   @db.NVarChar(320)
+  startedByEmail  String    @db.VarChar(320)
+  approvedByEmail String?   @db.VarChar(320)
   note            String?
   createdAt       DateTime  @default(now())
   completedAt     DateTime?
@@ -218,12 +224,12 @@ model InventorySession {
 }
 
 model InventoryLine {
-  id          String           @id @default(cuid()) @db.NVarChar(30)
-  sessionId   String           @db.NVarChar(30)
+  id          String           @id @default(cuid()) @db.VarChar(30)
+  sessionId   String           @db.VarChar(30)
   session     InventorySession @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  positionId  String           @db.NVarChar(30)
+  positionId  String           @db.VarChar(30)
   position    Position         @relation(fields: [positionId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  bucket      String           @db.NVarChar(20)
+  bucket      String           @db.VarChar(20)
   expectedQty Int
   actualQty   Int?
 
@@ -232,13 +238,13 @@ model InventoryLine {
 }
 
 model SerialUnit {
-  id         String   @id @default(cuid()) @db.NVarChar(30)
-  serial     String   @unique @db.NVarChar(100) // инвентарный номер
-  positionId String   @db.NVarChar(30)
+  id         String   @id @default(cuid()) @db.VarChar(30)
+  serial     String   @unique @db.VarChar(100) // инвентарный номер
+  positionId String   @db.VarChar(30)
   position   Position @relation(fields: [positionId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  siteId     String?  @db.NVarChar(30)
-  bucket     String?  @db.NVarChar(20)
-  status     String   @default("in_stock") @db.NVarChar(30)
+  siteId     String?  @db.VarChar(30)
+  bucket     String?  @db.VarChar(20)
+  status     String   @default("in_stock") @db.VarChar(30)
   trips      Int      @default(0) // количество рейсов (спусков в скважину)
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
@@ -248,7 +254,7 @@ model SerialUnit {
 }
 
 model AppSetting {
-  key       String   @id @db.NVarChar(200)
+  key       String   @id @db.VarChar(200)
   value     String
   updatedAt DateTime @updatedAt
 }

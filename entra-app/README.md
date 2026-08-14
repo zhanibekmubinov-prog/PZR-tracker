@@ -9,13 +9,13 @@
 
 - **Frontend**: Next.js + React + TypeScript, MSAL (Microsoft Authentication Library).
 - **Backend**: NestJS, проверка токена Entra (OpenID Connect, JWKS), Prisma.
-- **База данных**: Microsoft Azure SQL Database (SQL Server) + Prisma ORM (провайдер `sqlserver`).
+- **База данных**: PostgreSQL + Prisma ORM (провайдер `postgresql`). Подходит любой хостинг Postgres — Railway, Render, Supabase, локальный.
 - **Auth**: Microsoft Entra ID, OAuth 2.0 + OpenID Connect. Пароли не хранятся.
 
 ## Требования (установить один раз)
 
 - **Node.js 18+** — <https://nodejs.org>
-- **Azure SQL Database** (облако) или локальный **SQL Server / LocalDB** — база `inventorycis`;
+- **PostgreSQL** — своя база (Railway/Render/локальная); строка подключения в `DATABASE_URL`;
   подробно в **DATABASE.md**
 - Регистрация приложения в Entra ID — см. **ENTRA-SETUP.md**
 
@@ -28,7 +28,7 @@ cd entra-app/backend
 copy .env.example .env        # затем впишите значения (Tenant/Client ID, DATABASE_URL)
 npm install
 npm run prisma:generate
-npm run prisma:migrate        # создаст таблицы в Azure SQL Database
+npx prisma migrate deploy     # создаст таблицы в PostgreSQL
 npm run prisma:seed           # справочники: номенклатура + районы/объекты + пороги
 npm run start:dev             # backend на http://localhost:4000/api
 ```
@@ -71,7 +71,7 @@ npm run dev                   # приложение на http://localhost:3000
 
 ## Дальше (этап 2)
 
-Перенос текущего учёта из офлайн-версии в Azure SQL Database: районы, объекты, номенклатура
+Перенос текущего учёта из офлайн-версии в базу: районы, объекты, номенклатура
 (НКТ/пакеры/АГРП), остатки по местонахождению, перемещения, журнал операций, отчёты
 (Excel/PDF) — с разграничением прав по ролям.
 

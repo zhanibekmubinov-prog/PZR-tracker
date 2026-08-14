@@ -1,70 +1,79 @@
-# База данных — Microsoft Azure SQL Database (SQL Server)
+# База данных — PostgreSQL
 
-Приложение использует **Azure SQL Database** (Microsoft SQL Server, T-SQL) через
-Prisma с провайдером `sqlserver`. PostgreSQL больше не используется.
+Приложение использует **PostgreSQL** через Prisma (провайдер `postgresql`).
+Подойдёт любой хостинг Postgres: Railway, Render, Supabase, Neon или локальная база.
 
-## Вариант A. Azure SQL Database (рекомендуется, облако Microsoft)
+> Ранее проект работал на Azure SQL. Привязка убрана: заменены провайдер Prisma и
+> типы полей, код приложения не менялся. Старые инструкции — в `docs/archive-azure/`.
 
-1. Портал <https://portal.azure.com> → **Create a resource → Azure SQL → SQL Database**.
-2. Создайте сервер (SQL server) с логином администратора и паролем; базу назовите `inventorycis`.
-   Достаточно уровня **Basic/Serverless** для старта.
-3. **Networking** → разрешите доступ: добавьте свой IP (firewall rule) и включите
-   «Allow Azure services…» при необходимости.
-4. Возьмите имя сервера `ВАШ_СЕРВЕР.database.windows.net`, логин и пароль.
-5. Впишите в `entra-app/backend/.env`:
-   ```
-   DATABASE_URL="sqlserver://ВАШ_СЕРВЕР.database.windows.net:1433;database=inventorycis;user=АДМИН;password=ПАРОЛЬ;encrypt=true;trustServerCertificate=false"
-   ```
+## Вариант A. Railway (рекомендуется для развёртывания)
 
-## Вариант B. Локальный SQL Server (для разработки)
+1. <https://railway.app> → **New Project** → **Provision PostgreSQL**.
+2. Откройте сервис Postgres → вкладка **Variables** → скопируйте `DATABASE_URL`
+   (вида `postgresql://postgres:ПАРОЛЬ@ХОСТ:PORT/railway`).
+3. Впишите её в переменные сервиса backend (или в `entra-app/backend/.env` при
+   локальном запуске).
 
-Любой из:
-- **SQL Server Developer/Express** (Windows) — <https://www.microsoft.com/sql-server/sql-server-downloads>
-- **LocalDB** (идёт с SQL Server Express)
-- **Azure SQL Edge** в Docker (кросс-платформенно)
+## Вариант B. Локальная база (для разработки)
 
-Создайте базу `inventorycis` и укажите строку подключения (пример):
-```
-DATABASE_URL="sqlserver://localhost:1433;database=inventorycis;user=sa;password=Your_Strong_Passw0rd;encrypt=true;trustServerCertificate=true"
+```bash
+# macOS (Homebrew)
+brew install postgresql@16 && brew services start postgresql@16
+createdb inventorycis
 ```
 
-## Создание таблиц и данных
+Строка подключения:
+
+```
+DATABASE_URL="postgresql://postgres:postgres@localhost:5432/inventorycis"
+```
+
+Либо в Docker:
+
+```bash
+docker run -d --name pg -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=inventorycis -p 5432:5432 postgres:16
+```
+
+## Создание таблиц и справочников
 
 ```bash
 cd entra-app/backend
 npm install
-npm run prisma:generate      # клиент Prisma (sqlserver)
-npm run prisma:migrate       # создаст таблицы в SQL Server (T-SQL миграция)
-npm run prisma:seed          # номенклатура + районы/объекты + пороги
-npx ts-node prisma/import-legacy.ts   # (опц.) перенос остатков из офлайн-версии
-npm run prisma:studio        # просмотр данных
+npx prisma migrate deploy     # создаст 14 таблиц (миграция prisma/migrations)
+npm run prisma:seed           # номенклатура (42 позиции), 5 районов, 17 объектов
 ```
 
-## Особенности схемы под SQL Server
+Проверить состояние:
 
-- **Перечисления** (роли, категории, местонахождение и т.д.) хранятся как строки
-  (`NVARCHAR`), т.к. в SQL Server нет нативных enum. Значения заданы в `src/constants.ts`.
-- **JSON** исходной строки импорта (`ImportRow.raw`) хранится как `NVARCHAR(MAX)`.
-- Длины ключевых/уникальных строк ограничены (`@db.NVarChar(...)`) под лимиты индексов SQL Server.
-- Внешние ключи заданы с `NoAction`, чтобы избежать конфликтов каскадных путей SQL Server.
+```bash
+npx prisma migrate status
+npx prisma studio             # визуальный просмотр данных
+```
 
-## Таблицы
+## Схема
+
+`entra-app/backend/prisma/schema.prisma` — 14 таблиц:
 
 | Таблица | Назначение |
 |---|---|
-| `District`, `Site` | Районы и объекты (базы / месторождения / скважины) |
-| `Position` | Номенклатура (НКТ/Пакеры/АГРП), уникальный `code` |
-| `Stock` | Остаток: объект × позиция × местонахождение |
-| `Operation` | Журнал операций (перемещения/корректировки/импорт/инвентаризация, откат) |
-| `ImportBatch`, `ImportRow` | Импорт Excel: партия + строки (новых/обновится/без изменений/ошибок) |
-| `InventorySession`, `InventoryLine` | Инвентаризация: план vs факт, акт расхождений |
-| `SerialUnit` | Задел под поштучный учёт |
-| `User`, `LoginLog` | Пользователи/роли и журнал входов |
-| `AppSetting` | Пороги уведомлений и параметры |
+| `User`, `LoginLog` | пользователи (роли ADMINISTRATOR/OPERATOR/VIEWER), журнал входов |
+| `District`, `Site` | районы и объекты (база / месторождение / скважина) |
+| `Position` | номенклатура: НКТ, пакеры, АГРП |
+| `Stock` | остатки: объект + позиция + локация → количество |
+| `Operation` | журнал всех операций (перемещение, списание, откат и т.д.) |
+| `SerialUnit` | единицы с инвентарными номерами (пакеры, АГРП) + счётчик рейсов |
+| `AppSetting` | пороги уведомлений, лимиты рейсов |
+| `Ticket` | обращения пользователей (ошибки и жалобы) |
+| `ImportBatch`, `ImportRow` | импорт из Excel |
+| `InventorySession`, `InventoryLine` | инвентаризация |
 
-## Резервные копии
+Локации (`bucket`): `BASE`, `FIELD`, `WELLHEAD`, `INWELL`, `REPAIR` (в ремонте),
+`SPECIAL` (брак). Перечисления хранятся строками — см. `src/constants.ts`.
 
-- **Azure SQL**: автоматические бэкапы + экспорт `.bacpac` (портал / `sqlpackage`).
-- **Локально**: `BACKUP DATABASE` через `sqlcmd`/SSMS.
+## Перенос данных из офлайн-версии
 
-> Строка подключения и пароли хранятся только в `.env` (в `.gitignore`).
+```bash
+cd entra-app/backend
+set -a; . ./.env; set +a
+npx ts-node prisma/import-legacy.ts ../../стартовые-данные.json
+```

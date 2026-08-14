@@ -49,7 +49,7 @@ function Gate({ children }: { children: React.ReactNode }) {
         }
 
         // Регистрация/синхронизация пользователя в БД (первый вход → администратор).
-        // Бесплатная Azure SQL может «спать» — ждём её пробуждения с повторами,
+        // База может быть недоступна сразу после простоя — ждём с повторами,
         // вместо ошибки «внутренняя ошибка сервера».
         for (let attempt = 0; ; attempt++) {
           try {
@@ -95,7 +95,7 @@ function Gate({ children }: { children: React.ReactNode }) {
       <div className="center muted" style={{ flexDirection: 'column', gap: 10, padding: 24, textAlign: 'center' }}>
         <div style={{ fontSize: 28 }}>⏳</div>
         <div style={{ fontWeight: 600 }}>База просыпается, подождите…</div>
-        <div style={{ fontSize: 13 }}>Бесплатная база засыпает при простое и включается за 30–60 секунд. Вход продолжится автоматически.</div>
+        <div style={{ fontSize: 13 }}>База может быть недоступна несколько секунд после простоя. Вход продолжится автоматически.</div>
       </div>
     );
 
