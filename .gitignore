@@ -14,3 +14,6 @@
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# Артефакт сборки TypeScript
+*.tsbuildinfo
