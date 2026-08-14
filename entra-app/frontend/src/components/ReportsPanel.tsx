@@ -9,7 +9,8 @@ const BUCKET_COLS = [
   { key: 'FIELD', label: 'Месторожд.' },
   { key: 'WELLHEAD', label: 'Устье' },
   { key: 'INWELL', label: 'В скважине' },
-  { key: 'SPECIAL', label: 'Брак/Рем.' },
+  { key: 'REPAIR', label: 'Ремонт' },
+  { key: 'SPECIAL', label: 'Брак' },
 ];
 const COLSPAN = BUCKET_COLS.length + 3; // Позиция + Категория + бакеты + Всего
 

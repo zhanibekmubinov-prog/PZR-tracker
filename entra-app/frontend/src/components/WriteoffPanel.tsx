@@ -10,7 +10,8 @@ const BUCKET_LABEL: Record<string, string> = {
   FIELD: 'На месторождении',
   WELLHEAD: 'В устье',
   INWELL: 'В скважине',
-  SPECIAL: 'Брак / Ремонт',
+  REPAIR: 'В ремонте',
+  SPECIAL: 'Брак',
 };
 
 type Position = { id: string; category: string; displayName: string; total: number };

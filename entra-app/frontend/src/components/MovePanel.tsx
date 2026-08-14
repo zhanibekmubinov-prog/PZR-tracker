@@ -294,6 +294,8 @@ export default function MovePanel({ onDone }: { onDone: () => void }) {
         </div>
       </div>
 
+      <RepairPanel onDone={onDone} sites={sites} />
+
       <div className="card">
         <h3>Последние перемещения</h3>
         <table>
@@ -325,5 +327,213 @@ export default function MovePanel({ onDone }: { onDone: () => void }) {
         </table>
       </div>
     </>
+  );
+}
+
+/**
+ * Отдельный блок «Ремонт»: отправка оборудования в ремонт и возврат из ремонта.
+ * Всё происходит внутри одного объекта — оборудование не покидает объект,
+ * только меняет локацию (рабочие локации ↔ «В ремонте»).
+ */
+function RepairPanel({ sites, onDone }: { sites: Site[]; onDone: () => void }) {
+  const [dir, setDir] = useState<'in' | 'out'>('in');
+  const [siteId, setSiteId] = useState('');
+  const [items, setItems] = useState<Item[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [positionId, setPositionId] = useState('');
+  const [qty, setQty] = useState('');
+  const [comment, setComment] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  // Для отправки в ремонт берём рабочие локации, для возврата — только «В ремонте»
+  const load = (site: string, direction: 'in' | 'out') => {
+    if (!site) {
+      setItems([]);
+      return;
+    }
+    setLoading(true);
+    apiFetch(`/sites/${site}`)
+      .then((d) => {
+        const list: Item[] = [];
+        for (const c of d.categories || [])
+          for (const r of c.rows || []) {
+            const available =
+              direction === 'in'
+                ? SOURCE_BUCKETS.reduce((a, b) => a + (r.byBucket?.[b] || 0), 0)
+                : r.byBucket?.REPAIR || 0;
+            if (available > 0)
+              list.push({
+                positionId: r.positionId,
+                displayName: r.displayName,
+                category: c.category,
+                available,
+                byBucket: r.byBucket || {},
+              });
+          }
+        setItems(list);
+      })
+      .catch(() => setItems([]))
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    setPositionId('');
+    setQty('');
+    load(siteId, dir);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [siteId, dir]);
+
+  const grouped = CAT_ORDER.map((cat) => ({ cat, rows: items.filter((i) => i.category === cat) })).filter(
+    (g) => g.rows.length > 0,
+  );
+  const selected = items.find((i) => i.positionId === positionId) || null;
+  const available = selected?.available || 0;
+  const qn = Math.trunc(Number(qty)) || 0;
+  const canSubmit = !!siteId && !!positionId && qn > 0 && qn <= available && !busy;
+
+  const submit = async () => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      await apiPost('/operations/repair', {
+        siteId,
+        positionId,
+        direction: dir,
+        quantity: qn,
+        comment: comment.trim() || undefined,
+      });
+      setMsg({
+        ok: true,
+        text: dir === 'in' ? `Отправлено в ремонт: ${fmt(qn)} ед.` : `Возвращено из ремонта: ${fmt(qn)} ед.`,
+      });
+      setQty('');
+      setComment('');
+      setPositionId('');
+      load(siteId, dir);
+      onDone();
+    } catch (e: any) {
+      setMsg({ ok: false, text: e.message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="card">
+      <h3>🛠 Ремонт</h3>
+      <div className="muted" style={{ marginBottom: 14 }}>
+        Отправка в ремонт и возврат после ремонта. Оборудование остаётся на том же объекте и
+        переходит в локацию <b>«В ремонте»</b>; при возврате возвращается в рабочую локацию
+        объекта (база → на базу, месторождение → на месторождение, скважина → на устье).
+      </div>
+
+      <div className="field">
+        <label>Действие</label>
+        <div className="cat-tabs">
+          <button type="button" className={'cat-btn' + (dir === 'in' ? ' active' : '')} onClick={() => setDir('in')}>
+            🛠 Отправить в ремонт
+          </button>
+          <button type="button" className={'cat-btn' + (dir === 'out' ? ' active' : '')} onClick={() => setDir('out')}>
+            ↩ Вернуть из ремонта
+          </button>
+        </div>
+      </div>
+
+      <div className="field">
+        <label>Объект</label>
+        <select className="full" value={siteId} onChange={(e) => setSiteId(e.target.value)}>
+          <option value="">— выберите объект —</option>
+          {sites.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+              {s.district ? ` (${s.district})` : ''}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="field">
+        <label>{dir === 'in' ? 'Оборудование на объекте' : 'Оборудование в ремонте'}</label>
+        {!siteId ? (
+          <div className="pick-empty">Сначала выберите объект</div>
+        ) : loading ? (
+          <div className="pick-empty">Загрузка…</div>
+        ) : items.length === 0 ? (
+          <div className="pick-empty">
+            {dir === 'in' ? 'Нет оборудования, доступного к отправке в ремонт' : 'На этом объекте нет оборудования в ремонте'}
+          </div>
+        ) : (
+          <div className="pick-list">
+            {grouped.map((g) => (
+              <div key={g.cat}>
+                <div className="pick-cat">{CAT_LABEL[g.cat]}</div>
+                {g.rows.map((i) => (
+                  <button
+                    type="button"
+                    key={i.positionId}
+                    className={'pick-row' + (positionId === i.positionId ? ' active' : '')}
+                    onClick={() => {
+                      setPositionId(i.positionId);
+                      setQty('');
+                    }}
+                  >
+                    <span className="pick-name">{i.displayName}</span>
+                    {dir === 'in' && (
+                      <span className="pick-locs">
+                        {SOURCE_BUCKETS.filter((b) => i.byBucket[b]).map((b) => (
+                          <span className="pick-loc" key={b}>
+                            {BUCKET_SHORT[b]}: {fmt(i.byBucket[b])}
+                          </span>
+                        ))}
+                      </span>
+                    )}
+                    <span className="pick-qty">{fmt(i.available)}</span>
+                  </button>
+                ))}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {selected && (
+        <div className="form-grid">
+          <div className="field">
+            <label>Количество (доступно: {fmt(available)})</label>
+            <input
+              type="number"
+              className="full"
+              min={1}
+              max={available}
+              value={qty}
+              onChange={(e) => setQty(e.target.value)}
+              placeholder="0"
+            />
+          </div>
+          <div className="field" style={{ gridColumn: 'span 2' }}>
+            <label>Комментарий (необязательно)</label>
+            <input
+              type="text"
+              className="full"
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+              placeholder={dir === 'in' ? 'Что ремонтируется…' : 'Результат ремонта…'}
+            />
+          </div>
+        </div>
+      )}
+
+      {qn > available && available > 0 && (
+        <div className="msg-err">Недостаточно остатка: доступно {fmt(available)} ед.</div>
+      )}
+
+      <div className="toolbar">
+        <button className="btn" disabled={!canSubmit} onClick={submit}>
+          {busy ? 'Выполнение…' : dir === 'in' ? '🛠 Отправить в ремонт' : '↩ Вернуть из ремонта'}
+        </button>
+        {msg && <span className={msg.ok ? 'msg-ok' : 'msg-err'}>{msg.text}</span>}
+      </div>
+    </div>
   );
 }

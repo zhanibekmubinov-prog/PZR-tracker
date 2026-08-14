@@ -28,13 +28,15 @@ const BUCKET_LABEL: Record<string, string> = {
   FIELD: 'На месторождении',
   WELLHEAD: 'В устье',
   INWELL: 'В скважине',
-  SPECIAL: 'Брак / Ремонт',
+  REPAIR: 'В ремонте',
+  SPECIAL: 'Брак',
 };
 const BUCKET_COLOR: Record<string, string> = {
   BASE: '#1a9d5a',
   FIELD: '#e0a800',
   WELLHEAD: '#0aa2c0',
   INWELL: '#0d6efd',
+  REPAIR: '#e8850c',
   SPECIAL: '#d33a3a',
 };
 const OP_LABEL: Record<string, string> = {
@@ -354,8 +356,9 @@ export default function InventoryPage() {
               <button className="stat clickable" onClick={() => setStatDetail({ kind: 'bucket', bucket: 'WELLHEAD', title: t('dash.atWellhead') })}><div className="l">{t('dash.atWellhead')}</div><div className="v">{fmt(dash.byBucket.WELLHEAD)}</div><div className="stat-hint">детально →</div></button>
               <button className="stat clickable" onClick={() => setStatDetail({ kind: 'bucket', bucket: 'INWELL', title: t('dash.inWell') })}><div className="l">{t('dash.inWell')}</div><div className="v">{fmt(dash.byBucket.INWELL)}</div><div className="stat-hint">детально →</div></button>
               <button className="stat red clickable" onClick={() => setStatDetail({ kind: 'bucket', bucket: 'SPECIAL', cat: 'NKT', title: t('dash.defectNkt') })}><div className="l">{t('dash.defectNkt')}</div><div className="v">{fmt(dash.defectNkt)}</div><div className="stat-hint">детально →</div></button>
-              <button className="stat amber clickable" onClick={() => setStatDetail({ kind: 'bucket', bucket: 'SPECIAL', cat: 'PACKER', title: t('dash.repairPackers') })}><div className="l">{t('dash.repairPackers')}</div><div className="v">{fmt(dash.repairPackers)}</div><div className="stat-hint">детально →</div></button>
-              <button className="stat amber clickable" onClick={() => setStatDetail({ kind: 'bucket', bucket: 'SPECIAL', cat: 'AGRP', title: t('dash.repairAgrp') })}><div className="l">{t('dash.repairAgrp')}</div><div className="v">{fmt(dash.repairAgrp)}</div><div className="stat-hint">детально →</div></button>
+              <button className="stat amber clickable" onClick={() => setStatDetail({ kind: 'bucket', bucket: 'REPAIR', cat: 'NKT', title: t('dash.repairNkt') })}><div className="l">{t('dash.repairNkt')}</div><div className="v">{fmt(dash.repairNkt)}</div><div className="stat-hint">детально →</div></button>
+              <button className="stat amber clickable" onClick={() => setStatDetail({ kind: 'bucket', bucket: 'REPAIR', cat: 'PACKER', title: t('dash.repairPackers') })}><div className="l">{t('dash.repairPackers')}</div><div className="v">{fmt(dash.repairPackers)}</div><div className="stat-hint">детально →</div></button>
+              <button className="stat amber clickable" onClick={() => setStatDetail({ kind: 'bucket', bucket: 'REPAIR', cat: 'AGRP', title: t('dash.repairAgrp') })}><div className="l">{t('dash.repairAgrp')}</div><div className="v">{fmt(dash.repairAgrp)}</div><div className="stat-hint">детально →</div></button>
             </div>
 
             <div className="card">

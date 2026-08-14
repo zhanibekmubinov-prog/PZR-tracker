@@ -4,6 +4,7 @@ import { PrismaService } from '../prisma/prisma.service';
 // Ключи и значения по умолчанию (совпадают с seed).
 export const DEFAULT_SETTINGS: Record<string, string> = {
   'threshold.defectNkt': '50',
+  'threshold.repairNkt': '50',
   'threshold.repairPackers': '20',
   'threshold.repairAgrp': '10',
   'session.idleMinutes': '30',

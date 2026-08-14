@@ -20,7 +20,8 @@ export const Bucket = {
   FIELD: 'FIELD',
   WELLHEAD: 'WELLHEAD',
   INWELL: 'INWELL',
-  SPECIAL: 'SPECIAL',
+  REPAIR: 'REPAIR', // в ремонте (возвращается в оборот после ремонта)
+  SPECIAL: 'SPECIAL', // брак (из оборота выведено)
 } as const;
 export type Bucket = (typeof Bucket)[keyof typeof Bucket];
 

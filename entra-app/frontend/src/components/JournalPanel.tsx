@@ -9,7 +9,8 @@ const BUCKET_LABEL: Record<string, string> = {
   FIELD: 'На месторождении',
   WELLHEAD: 'В устье',
   INWELL: 'В скважине',
-  SPECIAL: 'Брак / Ремонт',
+  REPAIR: 'В ремонте',
+  SPECIAL: 'Брак',
 };
 const TYPE_META: Record<string, { label: string; cls: string }> = {
   INITIAL: { label: 'Первичный ввод', cls: 'initial' },

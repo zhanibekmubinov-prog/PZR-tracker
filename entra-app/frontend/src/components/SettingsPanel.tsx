@@ -4,8 +4,9 @@ import { apiFetch, apiPatchJson } from '@/lib/apiClient';
 
 const FIELDS = [
   { key: 'threshold.defectNkt', label: 'Брак НКТ — лимит', hint: 'Сколько бракованных труб допустимо до предупреждения' },
-  { key: 'threshold.repairPackers', label: 'Пакеры на ремонте — лимит', hint: '' },
-  { key: 'threshold.repairAgrp', label: 'АГРП на ремонте — лимит', hint: '' },
+  { key: 'threshold.repairNkt', label: 'НКТ в ремонте — лимит', hint: '' },
+  { key: 'threshold.repairPackers', label: 'Пакеры в ремонте — лимит', hint: '' },
+  { key: 'threshold.repairAgrp', label: 'АГРП в ремонте — лимит', hint: '' },
 ];
 
 // Лимиты рейсов (спусков в скважину) до обязательного обслуживания

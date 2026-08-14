@@ -8,13 +8,15 @@ const BUCKET_LABEL: Record<string, string> = {
   FIELD: 'На месторождении',
   WELLHEAD: 'В устье',
   INWELL: 'В скважине',
-  SPECIAL: 'Брак / Ремонт',
+  REPAIR: 'В ремонте',
+  SPECIAL: 'Брак',
 };
 const BUCKET_COLOR: Record<string, string> = {
   BASE: '#1a9d5a',
   FIELD: '#e0a800',
   WELLHEAD: '#0aa2c0',
   INWELL: '#0d6efd',
+  REPAIR: '#e8850c',
   SPECIAL: '#d33a3a',
 };
 

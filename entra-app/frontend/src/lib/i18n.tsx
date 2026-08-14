@@ -26,7 +26,8 @@ const ru: Dict = {
   'bucket.FIELD': 'На месторождении',
   'bucket.WELLHEAD': 'В устье',
   'bucket.INWELL': 'В скважине',
-  'bucket.SPECIAL': 'Брак / Ремонт',
+  'bucket.REPAIR': 'В ремонте',
+  'bucket.SPECIAL': 'Брак',
   'unit': 'ед.',
 
   'common.total': 'Всего',
@@ -65,6 +66,7 @@ const ru: Dict = {
   'dash.atWellhead': '🔵 В устье',
   'dash.inWell': '🔵 В скважине',
   'dash.defectNkt': '🔴 Брак (НКТ)',
+  'dash.repairNkt': '🟠 Ремонт (НКТ)',
   'dash.repairPackers': '🟠 Ремонт (пакеры)',
   'dash.repairAgrp': '🟠 Ремонт (АГРП)',
   'dash.byCategory': '🧰 Распределение по категориям',

@@ -43,16 +43,17 @@ const BUCKET_META: Record<string, { label: string; color: string }> = {
   FIELD: { label: 'Месторожд.', color: '#e0a800' },
   WELLHEAD: { label: 'Устье', color: '#0aa2c0' },
   INWELL: { label: 'В скважине', color: '#0d6efd' },
-  SPECIAL: { label: 'Брак/Рем.', color: '#d33a3a' },
+  REPAIR: { label: 'Ремонт', color: '#e8850c' },
+  SPECIAL: { label: 'Брак', color: '#d33a3a' },
 };
 // Локации, осмысленные для типа объекта.
 const COLS_BY_TYPE: Record<string, string[]> = {
-  BASE: ['BASE', 'SPECIAL'],
-  WELL: ['WELLHEAD', 'INWELL', 'SPECIAL'],
-  FIELD: ['FIELD', 'SPECIAL'],
+  BASE: ['BASE', 'REPAIR', 'SPECIAL'],
+  WELL: ['WELLHEAD', 'INWELL', 'REPAIR', 'SPECIAL'],
+  FIELD: ['FIELD', 'REPAIR', 'SPECIAL'],
 };
 const colsFor = (type: string) =>
-  COLS_BY_TYPE[type] || ['BASE', 'FIELD', 'WELLHEAD', 'INWELL', 'SPECIAL'];
+  COLS_BY_TYPE[type] || ['BASE', 'FIELD', 'WELLHEAD', 'INWELL', 'REPAIR', 'SPECIAL'];
 
 type TransferState = {
   siteId: string;

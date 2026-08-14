@@ -3,7 +3,14 @@ import { Bucket, Category } from '../constants';
 import { PrismaService } from '../prisma/prisma.service';
 
 const CATEGORIES: Category[] = [Category.NKT, Category.PACKER, Category.AGRP];
-const BUCKETS: Bucket[] = [Bucket.BASE, Bucket.FIELD, Bucket.WELLHEAD, Bucket.INWELL, Bucket.SPECIAL];
+const BUCKETS: Bucket[] = [
+  Bucket.BASE,
+  Bucket.FIELD,
+  Bucket.WELLHEAD,
+  Bucket.INWELL,
+  Bucket.REPAIR,
+  Bucket.SPECIAL,
+];
 
 @Injectable()
 export class InventoryService {
@@ -16,15 +23,17 @@ export class InventoryService {
     });
 
     const byCategory: Record<string, number> = { NKT: 0, PACKER: 0, AGRP: 0 };
-    const byBucket: Record<string, number> = { BASE: 0, FIELD: 0, WELLHEAD: 0, INWELL: 0, SPECIAL: 0 };
+    const byBucket: Record<string, number> = { BASE: 0, FIELD: 0, WELLHEAD: 0, INWELL: 0, REPAIR: 0, SPECIAL: 0 };
     const byBucketCat: Record<string, Record<string, number>> = {
       BASE: { NKT: 0, PACKER: 0, AGRP: 0 },
       FIELD: { NKT: 0, PACKER: 0, AGRP: 0 },
       WELLHEAD: { NKT: 0, PACKER: 0, AGRP: 0 },
       INWELL: { NKT: 0, PACKER: 0, AGRP: 0 },
+      REPAIR: { NKT: 0, PACKER: 0, AGRP: 0 },
       SPECIAL: { NKT: 0, PACKER: 0, AGRP: 0 },
     };
-    const specialByCategory: Record<string, number> = { NKT: 0, PACKER: 0, AGRP: 0 };
+    const specialByCategory: Record<string, number> = { NKT: 0, PACKER: 0, AGRP: 0 }; // брак
+    const repairByCategory: Record<string, number> = { NKT: 0, PACKER: 0, AGRP: 0 }; // в ремонте
     const districtMap = new Map<string, number>();
     const districtCat = new Map<string, Record<string, number>>();
     // Разбивка по объектам внутри каждой локации (для детального окна)
@@ -38,6 +47,7 @@ export class InventoryService {
       byBucket[s.bucket] += s.quantity;
       byBucketCat[s.bucket][s.position.category] += s.quantity;
       if (s.bucket === Bucket.SPECIAL) specialByCategory[s.position.category] += s.quantity;
+      if (s.bucket === Bucket.REPAIR) repairByCategory[s.position.category] += s.quantity;
       const dName = s.site.district?.name || 'Без района';
       districtMap.set(dName, (districtMap.get(dName) || 0) + s.quantity);
       if (!districtCat.has(dName)) districtCat.set(dName, { NKT: 0, PACKER: 0, AGRP: 0 });
@@ -65,6 +75,7 @@ export class InventoryService {
         key: {
           in: [
             'threshold.defectNkt',
+            'threshold.repairNkt',
             'threshold.repairPackers',
             'threshold.repairAgrp',
             'tripLimit.PACKER',
@@ -76,6 +87,7 @@ export class InventoryService {
     const s = new Map(settingRows.map((r) => [r.key, Number(r.value) || 0]));
     const thresholds = {
       defectNkt: s.get('threshold.defectNkt') ?? 50,
+      repairNkt: s.get('threshold.repairNkt') ?? 50,
       repairPackers: s.get('threshold.repairPackers') ?? 20,
       repairAgrp: s.get('threshold.repairAgrp') ?? 10,
     };
@@ -85,15 +97,20 @@ export class InventoryService {
         level: 'red',
         text: `Бракованных труб (НКТ): ${specialByCategory.NKT} — превышен лимит ${thresholds.defectNkt}`,
       });
-    if (specialByCategory.PACKER > thresholds.repairPackers)
+    if (repairByCategory.NKT > thresholds.repairNkt)
       alerts.push({
         level: 'amber',
-        text: `Пакеров на ремонте: ${specialByCategory.PACKER} — превышен лимит ${thresholds.repairPackers}`,
+        text: `НКТ в ремонте: ${repairByCategory.NKT} — превышен лимит ${thresholds.repairNkt}`,
       });
-    if (specialByCategory.AGRP > thresholds.repairAgrp)
+    if (repairByCategory.PACKER > thresholds.repairPackers)
       alerts.push({
         level: 'amber',
-        text: `АГРП на ремонте: ${specialByCategory.AGRP} — превышен лимит ${thresholds.repairAgrp}`,
+        text: `Пакеров в ремонте: ${repairByCategory.PACKER} — превышен лимит ${thresholds.repairPackers}`,
+      });
+    if (repairByCategory.AGRP > thresholds.repairAgrp)
+      alerts.push({
+        level: 'amber',
+        text: `АГРП в ремонте: ${repairByCategory.AGRP} — превышен лимит ${thresholds.repairAgrp}`,
       });
 
     // Предупреждения по лимиту рейсов (пакеры, АГРП)
@@ -129,8 +146,11 @@ export class InventoryService {
       byBucketCat,
       bucketDetail,
       defectNkt: specialByCategory.NKT, // брак НКТ
-      repairPackers: specialByCategory.PACKER, // пакеры на ремонте
-      repairAgrp: specialByCategory.AGRP, // АГРП на ремонте
+      repairNkt: repairByCategory.NKT, // НКТ в ремонте
+      repairPackers: repairByCategory.PACKER, // пакеры в ремонте
+      repairAgrp: repairByCategory.AGRP, // АГРП в ремонте
+      defectPackers: specialByCategory.PACKER, // брак пакеров
+      defectAgrp: specialByCategory.AGRP, // брак АГРП
       thresholds,
       tripLimits,
       unitsOverLimit: overLimit.PACKER.length + overLimit.AGRP.length,
@@ -241,7 +261,7 @@ export class InventoryService {
           size: s.position.size,
           thread: s.position.thread,
           ptype: s.position.ptype,
-          byBucket: { BASE: 0, FIELD: 0, WELLHEAD: 0, INWELL: 0, SPECIAL: 0 },
+          byBucket: { BASE: 0, FIELD: 0, WELLHEAD: 0, INWELL: 0, REPAIR: 0, SPECIAL: 0 },
           total: 0,
         };
         m.set(s.positionId, row);
@@ -301,7 +321,7 @@ export class InventoryService {
           positionId: s.positionId,
           displayName: s.position.displayName,
           category: s.position.category,
-          byBucket: { BASE: 0, FIELD: 0, WELLHEAD: 0, INWELL: 0, SPECIAL: 0 },
+          byBucket: { BASE: 0, FIELD: 0, WELLHEAD: 0, INWELL: 0, REPAIR: 0, SPECIAL: 0 },
           total: 0,
         };
         site.rows.set(s.positionId, row);
@@ -411,7 +431,7 @@ export class InventoryService {
       (a, b) => (a === 'Без района' ? 1 : b === 'Без района' ? -1 : a.localeCompare(b, 'ru')),
     );
 
-    const zeroBuckets = () => ({ BASE: 0, FIELD: 0, WELLHEAD: 0, INWELL: 0, SPECIAL: 0 });
+    const zeroBuckets = () => ({ BASE: 0, FIELD: 0, WELLHEAD: 0, INWELL: 0, REPAIR: 0, SPECIAL: 0 });
     const zeroDistricts = () => Object.fromEntries(districtNames.map((d) => [d, 0]));
 
     type Row = {
@@ -474,7 +494,7 @@ export class InventoryService {
       include: { site: { include: { district: true } } },
     });
 
-    const byBucket: Record<string, number> = { BASE: 0, FIELD: 0, WELLHEAD: 0, INWELL: 0, SPECIAL: 0 };
+    const byBucket: Record<string, number> = { BASE: 0, FIELD: 0, WELLHEAD: 0, INWELL: 0, REPAIR: 0, SPECIAL: 0 };
     const bySiteMap = new Map<string, { site: string; district: string; quantity: number }>();
     let total = 0;
     for (const s of stock) {

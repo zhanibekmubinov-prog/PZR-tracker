@@ -10,6 +10,7 @@ import {
   JournalQuery,
   MoveDto,
   OperationsService,
+  RepairTransferDto,
   WellTransferDto,
   WriteoffDto,
 } from './operations.service';
@@ -59,6 +60,14 @@ export class OperationsController {
   @Roles(Role.ADMINISTRATOR, Role.OPERATOR)
   createSite(@Body() body: { name: string; type?: string; districtId?: string | null }) {
     return this.ops.createSite(body.name, body.type, body.districtId);
+  }
+
+  /** Отправка в ремонт / возврат из ремонта (Оператор/Администратор). */
+  @Post('repair')
+  @UseGuards(RolesGuard)
+  @Roles(Role.ADMINISTRATOR, Role.OPERATOR)
+  repairTransfer(@Body() dto: RepairTransferDto, @CurrentUser() user: { email: string }) {
+    return this.ops.repairTransfer(dto, user);
   }
 
   /** Списание — единицы уходят из учёта (Оператор/Администратор). */

@@ -35,6 +35,14 @@ export interface WriteoffDto {
   comment?: string;
 }
 
+export interface RepairTransferDto {
+  siteId: string;
+  positionId: string;
+  direction: 'in' | 'out'; // in = отправить в ремонт, out = вернуть из ремонта
+  quantity: number;
+  comment?: string;
+}
+
 // Порядок автоматического списания у объекта-источника: устье → база → месторождение → в скважине.
 // Брак/ремонт (SPECIAL) обычными перемещениями не трогаем.
 const SOURCE_ORDER: string[] = [Bucket.WELLHEAD, Bucket.BASE, Bucket.FIELD, Bucket.INWELL];
@@ -187,6 +195,85 @@ export class OperationsService {
           comment: comment || (direction === 'in' ? 'Спуск в скважину' : 'Подъём из скважины'),
         },
       });
+    });
+  }
+
+  /**
+   * Отправка в ремонт и возврат из ремонта — внутри одного объекта.
+   *   in  — списываем из рабочих локаций (устье→база→месторожд.→скважина) в «В ремонте»;
+   *   out — возвращаем из «В ремонте» в основную локацию объекта
+   *         (база → БАЗА, месторождение → МЕСТОРОЖД., скважина → УСТЬЕ).
+   */
+  async repairTransfer(dto: RepairTransferDto, actor: Actor) {
+    const { siteId, positionId, direction, comment } = dto;
+    const quantity = Math.trunc(Number(dto.quantity));
+    if (!quantity || quantity <= 0) throw new BadRequestException('Количество должно быть больше 0');
+    if (direction !== 'in' && direction !== 'out')
+      throw new BadRequestException('Неверное направление');
+    await this.assertRefs(positionId, [siteId]);
+
+    const site = await this.prisma.site.findUnique({ where: { id: siteId } });
+    if (!site) throw new NotFoundException('Объект не найден');
+    // Куда возвращать из ремонта — зависит от типа объекта
+    const mainBucket =
+      site.type === 'BASE' ? Bucket.BASE : site.type === 'FIELD' ? Bucket.FIELD : Bucket.WELLHEAD;
+
+    return this.prisma.$transaction(async (tx) => {
+      if (direction === 'out') {
+        await this.changeStock(tx, siteId, positionId, Bucket.REPAIR, -quantity);
+        await this.changeStock(tx, siteId, positionId, mainBucket, quantity);
+        return tx.operation.create({
+          data: {
+            type: OperationType.MOVE,
+            positionId,
+            fromSiteId: siteId,
+            fromBucket: Bucket.REPAIR,
+            toSiteId: siteId,
+            toBucket: mainBucket,
+            quantity,
+            userEmail: actor.email,
+            comment: comment?.trim() || 'Возврат из ремонта',
+          },
+        });
+      }
+
+      // Отправка в ремонт: списываем по порядку из рабочих локаций
+      const rows = await tx.stock.findMany({
+        where: { siteId, positionId, bucket: { in: SOURCE_ORDER } },
+      });
+      const byBucket = new Map(rows.map((r) => [r.bucket, r]));
+      const avail = SOURCE_ORDER.reduce((a, b) => a + (byBucket.get(b)?.quantity ?? 0), 0);
+      if (avail < quantity)
+        throw new BadRequestException(`Недостаточно остатка на объекте: доступно ${avail}`);
+
+      let remaining = quantity;
+      const created: any[] = [];
+      for (const bucket of SOURCE_ORDER) {
+        if (remaining <= 0) break;
+        const st = byBucket.get(bucket);
+        const has = st?.quantity ?? 0;
+        if (has <= 0) continue;
+        const take = Math.min(has, remaining);
+        await tx.stock.update({ where: { id: st!.id }, data: { quantity: has - take } });
+        await this.changeStock(tx, siteId, positionId, Bucket.REPAIR, take);
+        created.push(
+          await tx.operation.create({
+            data: {
+              type: OperationType.MOVE,
+              positionId,
+              fromSiteId: siteId,
+              fromBucket: bucket,
+              toSiteId: siteId,
+              toBucket: Bucket.REPAIR,
+              quantity: take,
+              userEmail: actor.email,
+              comment: comment?.trim() || 'Отправлено в ремонт',
+            },
+          }),
+        );
+        remaining -= take;
+      }
+      return { moved: quantity, parts: created.length };
     });
   }
 

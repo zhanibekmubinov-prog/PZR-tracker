@@ -10,7 +10,8 @@ const BUCKETS: { key: string; label: string }[] = [
   { key: 'FIELD', label: 'На месторождении' },
   { key: 'WELLHEAD', label: 'В устье' },
   { key: 'INWELL', label: 'В скважине' },
-  { key: 'SPECIAL', label: 'Брак / Ремонт' },
+  { key: 'REPAIR', label: 'В ремонте' },
+  { key: 'SPECIAL', label: 'Брак' },
 ];
 
 type Site = { id: string; name: string; district: string | null };
