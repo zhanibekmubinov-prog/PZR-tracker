@@ -7,19 +7,29 @@ const CAT_LABEL: Record<string, string> = { NKT: 'НКТ', PACKER: 'Пакеры
 const CAT_ORDER = ['NKT', 'PACKER', 'AGRP'];
 // Локации, из которых можно списывать у источника (брак/ремонт не трогаем).
 const SOURCE_BUCKETS = ['WELLHEAD', 'BASE', 'FIELD', 'INWELL'];
+const BUCKET_SHORT: Record<string, string> = {
+  BASE: 'база',
+  FIELD: 'месторожд.',
+  WELLHEAD: 'устье',
+  INWELL: 'в скважине',
+};
 
 type Site = { id: string; name: string; district: string | null };
-type Position = { id: string; category: string; displayName: string; total: number };
-type Cell = { siteId: string; siteName: string; bucket: string; quantity: number };
+type Item = {
+  positionId: string;
+  displayName: string;
+  category: string;
+  available: number;
+  byBucket: Record<string, number>;
+};
 
 export default function MovePanel({ onDone }: { onDone: () => void }) {
   const [sites, setSites] = useState<Site[]>([]);
-  const [positions, setPositions] = useState<Position[]>([]);
-  const [category, setCategory] = useState('NKT');
-  const [positionId, setPositionId] = useState('');
-  const [stock, setStock] = useState<Cell[]>([]);
   const [fromSiteId, setFromSiteId] = useState('');
   const [toSiteId, setToSiteId] = useState('');
+  const [items, setItems] = useState<Item[]>([]);
+  const [loadingItems, setLoadingItems] = useState(false);
+  const [positionId, setPositionId] = useState('');
   const [qty, setQty] = useState('');
   const [comment, setComment] = useState('');
   const [recent, setRecent] = useState<any[]>([]);
@@ -33,35 +43,60 @@ export default function MovePanel({ onDone }: { onDone: () => void }) {
 
   const loadRecent = () =>
     apiFetch('/operations?type=MOVE&take=15').then(setRecent).catch(() => {});
-  const loadForm = () =>
-    apiFetch('/operations/form-data').then((d) => {
-      setSites(d.sites);
-      setPositions(d.positions);
-    });
+  const loadSites = () =>
+    apiFetch('/operations/form-data').then((d) => setSites(d.sites));
 
   useEffect(() => {
-    loadForm().catch((e) => setErr(e.message));
+    loadSites().catch((e) => setErr(e.message));
     loadRecent();
   }, []);
 
-  useEffect(() => {
-    if (!positionId) {
-      setStock([]);
+  // Оборудование, которое реально есть на выбранном объекте
+  const loadItems = (siteId: string) => {
+    if (!siteId) {
+      setItems([]);
       return;
     }
-    apiFetch(`/operations/stock/${positionId}`).then(setStock).catch(() => setStock([]));
-  }, [positionId]);
+    setLoadingItems(true);
+    apiFetch(`/sites/${siteId}`)
+      .then((d) => {
+        const list: Item[] = [];
+        for (const c of d.categories || [])
+          for (const r of c.rows || []) {
+            const available = SOURCE_BUCKETS.reduce((a, b) => a + (r.byBucket?.[b] || 0), 0);
+            if (available > 0)
+              list.push({
+                positionId: r.positionId,
+                displayName: r.displayName,
+                category: c.category,
+                available,
+                byBucket: r.byBucket || {},
+              });
+          }
+        setItems(list);
+      })
+      .catch(() => setItems([]))
+      .finally(() => setLoadingItems(false));
+  };
 
-  // Только существующие позиции (с остатком); нулевые не показываем.
-  const catPositions = positions.filter((p) => p.category === category && (p.total ?? 0) > 0);
+  useEffect(() => {
+    setPositionId('');
+    setQty('');
+    loadItems(fromSiteId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fromSiteId]);
 
-  // Доступно у источника = сумма по локациям SOURCE_BUCKETS (без брака).
-  const available = useMemo(() => {
-    return stock
-      .filter((s) => s.siteId === fromSiteId && SOURCE_BUCKETS.includes(s.bucket))
-      .reduce((a, s) => a + s.quantity, 0);
-  }, [stock, fromSiteId]);
+  const grouped = useMemo(
+    () =>
+      CAT_ORDER.map((cat) => ({
+        cat,
+        rows: items.filter((i) => i.category === cat),
+      })).filter((g) => g.rows.length > 0),
+    [items],
+  );
 
+  const selected = items.find((i) => i.positionId === positionId) || null;
+  const available = selected?.available || 0;
   const qn = Math.trunc(Number(qty)) || 0;
   const canSubmit =
     !!positionId && !!fromSiteId && !!toSiteId && fromSiteId !== toSiteId && qn > 0 && qn <= available && !busy;
@@ -80,8 +115,9 @@ export default function MovePanel({ onDone }: { onDone: () => void }) {
       setMsg({ ok: true, text: `Перемещено ${fmt(qn)} ед. на устье` });
       setQty('');
       setComment('');
-      const [s] = await Promise.all([apiFetch(`/operations/stock/${positionId}`), loadRecent()]);
-      setStock(s);
+      setPositionId('');
+      loadItems(fromSiteId);
+      loadRecent();
       onDone();
     } catch (e: any) {
       setMsg({ ok: false, text: e.message });
@@ -96,7 +132,7 @@ export default function MovePanel({ onDone }: { onDone: () => void }) {
     setAddingWell(true);
     try {
       const site = await apiPost('/operations/site', { name, type: 'WELL' });
-      await loadForm();
+      await loadSites();
       setToSiteId(site.id);
       setNewWell('');
       setAddWellOpen(false);
@@ -122,38 +158,10 @@ export default function MovePanel({ onDone }: { onDone: () => void }) {
       <div className="card">
         <h3>🔄 Перемещение оборудования</h3>
         <div className="muted" style={{ marginBottom: 14 }}>
-          Перенос между объектами. Оборудование зачисляется на <b>устье</b> объекта-приёмника; у
-          источника списывается автоматически (устье → база/месторождение → в скважине). Спуск в
-          скважину выполняется внутри объекта (вкладка «Объекты»).
-        </div>
-
-        <div className="field">
-          <label>Категория</label>
-          <div className="cat-tabs">
-            {CAT_ORDER.map((c) => (
-              <button
-                type="button"
-                key={c}
-                className={'cat-btn' + (category === c ? ' active' : '')}
-                onClick={() => {
-                  setCategory(c);
-                  setPositionId('');
-                }}
-              >
-                {CAT_LABEL[c]}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="field">
-          <label>Позиция — {CAT_LABEL[category]}</label>
-          <select className="full" value={positionId} onChange={(e) => setPositionId(e.target.value)}>
-            <option value="">— выберите позицию —</option>
-            {catPositions.map((p) => (
-              <option key={p.id} value={p.id}>{p.displayName}</option>
-            ))}
-          </select>
+          Выберите объект-источник — появится список оборудования, которое на нём есть.
+          Оборудование зачисляется на <b>устье</b> объекта-приёмника; у источника списывается
+          автоматически (устье → база/месторождение → в скважине). Спуск в скважину выполняется
+          внутри объекта (вкладка «Объекты»).
         </div>
 
         <div className="move-grid">
@@ -162,11 +170,10 @@ export default function MovePanel({ onDone }: { onDone: () => void }) {
             <div className="field">
               <label>Объект</label>
               <select className="full" value={fromSiteId} onChange={(e) => setFromSiteId(e.target.value)}>
-                <option value="">— выберите —</option>
+                <option value="">— выберите объект —</option>
                 {siteOptions}
               </select>
             </div>
-            <div className={'avail' + (available ? '' : ' zero')}>Доступно: {fmt(available)} ед.</div>
           </div>
 
           <div className="move-arrow">➜</div>
@@ -176,7 +183,7 @@ export default function MovePanel({ onDone }: { onDone: () => void }) {
             <div className="field">
               <label>Объект</label>
               <select className="full" value={toSiteId} onChange={(e) => setToSiteId(e.target.value)}>
-                <option value="">— выберите —</option>
+                <option value="">— выберите объект —</option>
                 {siteOptions}
               </select>
             </div>
@@ -204,35 +211,80 @@ export default function MovePanel({ onDone }: { onDone: () => void }) {
           </div>
         </div>
 
-        <div className="form-grid" style={{ marginTop: 14 }}>
-          <div className="field">
-            <label>Количество</label>
-            <input
-              type="number"
-              className="full"
-              min={1}
-              max={available || undefined}
-              value={qty}
-              onChange={(e) => setQty(e.target.value)}
-              placeholder="0"
-            />
-          </div>
-          <div className="field" style={{ gridColumn: 'span 2' }}>
-            <label>Комментарий (необязательно)</label>
-            <input
-              type="text"
-              className="full"
-              value={comment}
-              onChange={(e) => setComment(e.target.value)}
-              placeholder="Причина перемещения…"
-            />
-          </div>
+        {/* Оборудование на выбранном объекте */}
+        <div className="field" style={{ marginTop: 16 }}>
+          <label>Оборудование на объекте</label>
+          {!fromSiteId ? (
+            <div className="pick-empty">Сначала выберите объект-источник</div>
+          ) : loadingItems ? (
+            <div className="pick-empty">Загрузка…</div>
+          ) : items.length === 0 ? (
+            <div className="pick-empty">На этом объекте нет оборудования, доступного к перемещению</div>
+          ) : (
+            <div className="pick-list">
+              {grouped.map((g) => (
+                <div key={g.cat}>
+                  <div className="pick-cat">{CAT_LABEL[g.cat]}</div>
+                  {g.rows.map((i) => (
+                    <button
+                      type="button"
+                      key={i.positionId}
+                      className={'pick-row' + (positionId === i.positionId ? ' active' : '')}
+                      onClick={() => {
+                        setPositionId(i.positionId);
+                        setQty('');
+                      }}
+                    >
+                      <span className="pick-name">{i.displayName}</span>
+                      <span className="pick-locs">
+                        {SOURCE_BUCKETS.filter((b) => i.byBucket[b]).map((b) => (
+                          <span className="pick-loc" key={b}>
+                            {BUCKET_SHORT[b]}: {fmt(i.byBucket[b])}
+                          </span>
+                        ))}
+                      </span>
+                      <span className="pick-qty">{fmt(i.available)}</span>
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
+
+        {selected && (
+          <div className="form-grid" style={{ marginTop: 6 }}>
+            <div className="field">
+              <label>Количество (доступно: {fmt(available)})</label>
+              <input
+                type="number"
+                className="full"
+                min={1}
+                max={available}
+                value={qty}
+                onChange={(e) => setQty(e.target.value)}
+                placeholder="0"
+              />
+            </div>
+            <div className="field" style={{ gridColumn: 'span 2' }}>
+              <label>Комментарий (необязательно)</label>
+              <input
+                type="text"
+                className="full"
+                value={comment}
+                onChange={(e) => setComment(e.target.value)}
+                placeholder="Причина перемещения…"
+              />
+            </div>
+          </div>
+        )}
 
         {fromSiteId && toSiteId && fromSiteId === toSiteId && (
           <div className="msg-err">Источник и приёмник совпадают.</div>
         )}
-        {qn > available && <div className="msg-err">Недостаточно остатка: доступно {fmt(available)} ед.</div>}
+        {qn > available && available > 0 && (
+          <div className="msg-err">Недостаточно остатка: доступно {fmt(available)} ед.</div>
+        )}
 
         <div className="toolbar">
           <button className="btn" disabled={!canSubmit} onClick={submit}>
